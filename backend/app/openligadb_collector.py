@@ -31,6 +31,10 @@ class OpenLigaDBError(RuntimeError):
     """Transport, status or data-shape error returned by OpenLigaDB."""
 
 
+class OpenLigaDBNotFound(OpenLigaDBError):
+    """The requested optional resource is not published for this league/season."""
+
+
 @dataclass(frozen=True)
 class CollectionReport:
     run_id: str
@@ -131,6 +135,8 @@ class OpenLigaDBClient:
                 raise OpenLigaDBError(
                     "OpenLigaDB a renvoyé HTTP 429. Collecte interrompue sans retry."
                 )
+            if response.status_code == 404:
+                raise OpenLigaDBNotFound(f"Ressource OpenLigaDB absente : {normalized_path}")
             response.raise_for_status()
             payload = response.json()
         except OpenLigaDBError:
@@ -319,9 +325,13 @@ def collect_league_season(
             f"{BASE_URL}/getbltable/{shortcut}/{season}",
         ))
 
-        # Si l'API renvoie 429 ou une erreur, on arrête la collecte : ne pas
-        # masquer une restriction de débit sous un tableau vide.
-        group_table = client.fetch_group_table(shortcut, season)
+        # Certains championnats n'ont pas de tableau de groupe. Seul un 404
+        # explicite est traité comme absence ; 429 et autres erreurs arrêtent
+        # toujours la collecte.
+        try:
+            group_table = client.fetch_group_table(shortcut, season)
+        except OpenLigaDBNotFound:
+            group_table = []
         datasets.append((
             "group_table", f"{shortcut}:{season}", group_table,
             f"{BASE_URL}/getgrouptable/{shortcut}/{season}",
@@ -375,6 +385,26 @@ def collect_league_season(
                 )
 
         match_rows: dict[str, dict[str, Any]] = {}
+        if not groups:
+            # Certaines coupes ou compétitions communautaires ne publient pas
+            # de groupes/journées : utiliser alors le calendrier saisonnier.
+            season_rows = client.fetch_season_matches(shortcut, season)
+            url = f"{BASE_URL}/getmatchdata/{shortcut}/{season}"
+            observations = []
+            for index, row in enumerate(season_rows):
+                match_id = _first_value(row, ("matchID", "matchId", "id"), f"{shortcut}:{season}:{index}")
+                match_rows[match_id] = row
+                observations.append(_observation(
+                    "matches", match_id, row, source_url=url
+                ))
+            counts = store.save_observations(
+                run_id, source=SOURCE, license_id=LICENSE_ID,
+                attribution=ATTRIBUTION, observations=observations,
+            )
+            inserted += counts.inserted
+            duplicated += counts.duplicates
+            match_count += len(season_rows)
+
         for group in groups:
             group_id_raw = group.get("groupOrderID", group.get("groupId", group.get("id")))
             if group_id_raw is None:
