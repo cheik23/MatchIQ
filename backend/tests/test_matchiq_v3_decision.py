@@ -396,7 +396,7 @@ def test_overconfident_model_is_calibrated_and_validated():
     assert result["status"] == "validated", result
     assert result["brier_calibrated"] < result["brier_raw"]
     assert result["written"] is True
-    models = validated_models(conn)
+    models = validated_models(conn, source="mixed")
     assert models["validated_markets"] == ["home_win"]
     assert models["models"]["home_win"]["parameters"]["a"] < 1.0
 
@@ -419,7 +419,7 @@ def test_already_calibrated_market_is_validated_without_transformation():
     assert result["parameters"]["a"] == 1.0
     assert result["informative"] is True
     assert result["written"] is True
-    models = validated_models(conn)
+    models = validated_models(conn, source="mixed")
     assert models["validated_markets"] == ["over_2_5"]
     assert models["value_eligible_markets"] == []
 
@@ -441,6 +441,43 @@ def test_uninformative_market_is_rejected():
     assert result["informative"] is False
     assert result["written"] is True
     assert validated_models(conn)["validated_markets"] == []
+
+
+def test_validated_models_isolates_live_calibration_from_backtest():
+    conn = _conn()
+    conn.execute(
+        "INSERT INTO calibration_models "
+        "(calibration_id, market, method, train_end, eval_start, eval_end, "
+        "sample_train, sample_eval, brier_raw, brier_calibrated, logloss_raw, "
+        "logloss_calibrated, ece_raw, ece_calibrated, parameters, status, created_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        ("live-model", "home_win", "platt", "2026-01-01", "2026-01-02",
+         "2026-01-03", 400, 150, 0.25, 0.20, 0.70, 0.60, 0.08, 0.03,
+         '{"a":0.8,"b":-0.1,"source":"live"}', "validated",
+         "2026-01-04T00:00:00+00:00"),
+    )
+    conn.execute(
+        "INSERT INTO calibration_models "
+        "(calibration_id, market, method, train_end, eval_start, eval_end, "
+        "sample_train, sample_eval, brier_raw, brier_calibrated, logloss_raw, "
+        "logloss_calibrated, ece_raw, ece_calibrated, parameters, status, created_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        ("backtest-model", "home_win", "platt", "2026-01-01", "2026-01-02",
+         "2026-01-03", 900, 300, 0.25, 0.10, 0.70, 0.40, 0.08, 0.02,
+         '{"a":0.4,"b":-0.2,"source":"backtest"}', "validated",
+         "2026-01-05T00:00:00+00:00"),
+    )
+    conn.commit()
+
+    live = validated_models(conn)
+    backtest = validated_models(conn, source="backtest")
+    all_sources = validated_models(conn, source="all")
+
+    assert live["models"]["home_win"]["parameters"]["source"] == "live"
+    assert live["models"]["home_win"]["parameters"]["a"] == pytest.approx(0.8)
+    assert backtest["models"]["home_win"]["parameters"]["source"] == "backtest"
+    assert backtest["models"]["home_win"]["parameters"]["a"] == pytest.approx(0.4)
+    assert all_sources["models"]["home_win"]["parameters"]["source"] == "backtest"
 
 
 def test_fit_platt_recovers_identity_on_calibrated_data():
