@@ -19,15 +19,17 @@
 Module : `backend/app/collection_engine.py`  
 Catalogue de couverture : `backend/app/collection_catalog.py`
 
-Le fichier de staging est placé par défaut dans :
-
-```text
-~/.local/state/matchiq/collection-staging.sqlite3
-```
+Les collecteurs CLI utilisent des fichiers distincts par source :
+- OpenLigaDB : `~/.local/state/matchiq/openligadb-staging.sqlite3`
+- StatsBomb recherche : `~/.local/state/matchiq/statsbomb-research-staging.sqlite3`
 
 Variables :
-- `MATCHIQ_STAGING_DB` : chemin explicite de la base de staging.
-- `XDG_STATE_HOME` : répertoire racine alternatif.
+- `MATCHIQ_OPENLIGADB_STAGING_DB` : chemin du staging OpenLigaDB.
+- `MATCHIQ_STATSBOMB_STAGING_DB` : chemin du staging StatsBomb.
+- `MATCHIQ_STAGING_DB` : chemin par défaut du moteur générique.
+- `XDG_STATE_HOME` : répertoire racine alternatif du moteur générique.
+
+Le moteur refuse explicitement un chemin identique à la base principale indiquée par `MATCHIQ_DB_PATH` (ou à `backend/matchiq.sqlite3` par défaut).
 
 Tables :
 - `collection_runs` : état et métriques des exécutions.
