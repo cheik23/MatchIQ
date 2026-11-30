@@ -23,8 +23,8 @@ DEFAULT_TTL_SECONDS = 300
 # Toute évolution du moteur de décision doit invalider le cache : sans cette
 # signature, un ancien verdict pourrait être resservi comme s'il était calculé
 # avec le code courant.
-# v3.2 : filtrage temporel strict (disponibilité + fin de rencontre).
-MODEL_SIGNATURE = "decision-engine-v3.2"
+# v3.3 : filtrage temporel strict et application des probabilités calibrées.
+MODEL_SIGNATURE = "decision-engine-v3.3-calibrated-probabilities"
 
 # Sources dont une écriture change le résultat d'une décision. Le fingerprint
 # est volontairement bon marché (COUNT + MAX) : il doit rester négligeable
