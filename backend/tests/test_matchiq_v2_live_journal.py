@@ -195,7 +195,7 @@ def test_settle_fixture_is_idempotent_and_keeps_probabilities(tmp_path):
                 "SELECT prediction_id, settled_at FROM prediction_outcomes"
             )
         }
-        assert settle_fixture(conn, match, 3, 1) == 0
+        assert settle_fixture(conn, match, 3, 1) == 5  # marchés évaluables, sans réécriture
         assert {
             r["prediction_id"]: r["settled_at"]
             for r in conn.execute(
