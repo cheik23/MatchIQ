@@ -9,7 +9,6 @@ dont l'attribution et l'utilisation du logo demandées par le README.
 from __future__ import annotations
 
 from dataclasses import dataclass
-import re
 import time
 from typing import Any
 
