@@ -317,10 +317,9 @@ def collect_league_season(
             f"{BASE_URL}/getbltable/{shortcut}/{season}",
         ))
 
-        try:
-            group_table = client.fetch_group_table(shortcut, season)
-        except OpenLigaDBError:
-            group_table = []
+        # Si l'API renvoie 429 ou une erreur, on arrête la collecte : ne pas
+        # masquer une restriction de débit sous un tableau vide.
+        group_table = client.fetch_group_table(shortcut, season)
         datasets.append((
             "group_table", f"{shortcut}:{season}", group_table,
             f"{BASE_URL}/getgrouptable/{shortcut}/{season}",
