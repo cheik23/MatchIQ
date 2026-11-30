@@ -3,7 +3,7 @@
 
 Pré-requis :
   export FOOTBALL_DATA_TOKEN="jeton fourni par football-data.org"
-  python scripts/collect_football_data_org.py --all-seven --acknowledge-personal-noncommercial-terms
+  python scripts/collect_football_data_org.py --all-seven --acknowledge-terms
 
 Le plan gratuit ne fournit pas de scores live ni de statistiques avancées.
 La base de staging est indépendante de backend/matchiq.sqlite3.
@@ -45,9 +45,9 @@ def parse_args() -> argparse.Namespace:
         help="Ne pas télécharger les classements (un seul appel par ligue)",
     )
     parser.add_argument(
-        "--acknowledge-personal-noncommercial-terms",
+        "--acknowledge-terms",
         action="store_true",
-        help="Confirmer l'usage personnel/non commercial et l'attribution",
+        help="Confirmer la lecture des conditions, l'usage pour une seule application et l'attribution",
     )
     parser.add_argument(
         "--staging-db", help="Chemin SQLite dédié à cette source"
@@ -57,11 +57,12 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    if not args.acknowledge_personal_noncommercial_terms:
+    if not args.acknowledge_terms:
         print(
-            "Collecte bloquée : le plan gratuit est destiné à un usage non "
-            "commercial. Vérifie les conditions officielles et confirme avec "
-            "--acknowledge-personal-noncommercial-terms.",
+            "Collecte bloquée : lis les conditions officielles. La clé est "
+            "réservée à une seule application, doit rester secrète et "
+            "l'attribution Football-Data.org doit être visible. Confirme "
+            "avec --acknowledge-terms.",
             file=sys.stderr,
         )
         return 2
