@@ -93,7 +93,44 @@ Pour isoler davantage le pilote :
 python scripts/collect_openligadb.py --league bl1 --season 2026 --staging-db /tmp/matchiq-openligadb-pilot.sqlite3
 ```
 
-## 4. WhoScored : connecteur sous licence uniquement
+
+## 4. StatsBomb Open Data — événements et lineups
+
+Module : `backend/app/statsbomb_collector.py`  
+Commande : `scripts/collect_statsbomb_open_data.py`
+
+Le dépôt StatsBomb décrit les fichiers suivants :
+- `competitions.json` : catalogue des compétitions et saisons ;
+- `matches/{competition_id}/{season_id}.json` : calendrier et résultats du couple compétition/saison ;
+- `events/{match_id}.json` : séquence d'événements du match ;
+- `lineups/{match_id}.json` : compositions et joueurs ;
+- `three-sixty/{match_id}.json` : données 360 pour une sélection de matchs seulement.
+
+Le collecteur conserve les JSON complets en staging et ne remplace pas les identifiants fournisseur par des identifiants MatchIQ. Cela permet d'analyser les actions (passes, tirs, conduites, pressings, duels, coordonnées, qualificateurs, etc.) sans perdre les champs originaux. Les données 360 sont facultatives et peuvent être absentes pour un match.
+
+Le README StatsBomb indique que certaines compétitions sont publiées pour les projets de recherche et l'analyse football. Il demande de citer StatsBomb et d'utiliser son logo lorsqu'une recherche/analyse basée sur ces données est publiée ou partagée. Ce dépôt n'établit pas à lui seul un droit commercial général. Le collecteur est prévu pour un usage de recherche privé ; ne pas redistribuer les JSON ni utiliser ce dataset dans un produit commercial sans examiner les conditions StatsBomb applicables.
+
+Lister les compétitions/saisons publiées :
+
+```bash
+python scripts/collect_statsbomb_open_data.py --list
+```
+
+Collecter une compétition/saison (les identifiants doivent provenir du catalogue) :
+
+```bash
+python scripts/collect_statsbomb_open_data.py --competition-id 2 --season-id 27
+```
+
+Ajouter les données 360 disponibles :
+
+```bash
+python scripts/collect_statsbomb_open_data.py --competition-id 2 --season-id 27 --with-360
+```
+
+La collecte demande les fichiers d'événements et de lineups pour chaque rencontre disponible. Elle est donc plus volumineuse et plus lente que la collecte de scores OpenLigaDB.
+
+## 5. WhoScored : connecteur sous licence uniquement
 
 WhoScored publie des pages de compétitions, calendriers, classements, statistiques joueurs/équipes, profils, statistiques d'arbitres, centres de matchs et événements.
 
@@ -105,12 +142,12 @@ Cependant, ses [conditions officielles](https://www.whoscored.com/termsofuse) in
 
 Le module `backend/app/whoscored_provider.py` est un client d'un service tiers API.SH, et non une API officielle WhoScored ni un scraper direct. Il est désactivé par défaut, ne s'exécute pas sans clé et budget positif, et ne doit être activé qu'après vérification écrite des droits de collecte et de réutilisation.
 
-## 5. Autres sources et couverture
+## 6. Autres sources et couverture
 
 | Source | Données pertinentes | Statut dans MatchIQ |
 |---|---|---|
 | OpenLigaDB | Calendriers, résultats, classements, équipes, buteurs, informations de matchs | Collecteur incrémental ajouté |
-| StatsBomb Open Data | Événements, lineups et données 360 pour certains matchs | Connecteur existant ; disponibilité limitée aux compétitions/matchs publiés et conditions de recherche/attribution à respecter |
+| StatsBomb Open Data | Événements détaillés, lineups, identifiants, coordonnées d'actions et 360 pour certains matchs | Collecteur de recherche ajouté ; disponibilité limitée aux matchs publiés et conditions de recherche/attribution à respecter |
 | ESPN | Calendriers et résultats pour certaines compétitions | Connecteur existant |
 | OpenFootball | Données historiques de calendriers/résultats selon les dépôts | Connecteurs/imports existants |
 | WhoScored via API.SH | Endpoints de compétitions, matchs, profils et statistiques annoncés par un tiers | Client optionnel existant ; clé/licence à valider |
@@ -118,7 +155,7 @@ Le module `backend/app/whoscored_provider.py` est un client d'un service tiers A
 
 Aucune source ne fournit à elle seule tous les champs. En particulier, coordonnées d'événements et séquences d'actions ne sont pas un tracking continu de chaque joueur et du ballon à chaque image.
 
-## 6. Prochaines étapes obligatoires
+## 7. Prochaines étapes obligatoires
 
 1. Exécuter le pilote OpenLigaDB dans une base de staging dédiée.
 2. Mesurer la couverture réelle, les doublons, les champs nuls et la qualité des identifiants.
@@ -127,12 +164,12 @@ Aucune source ne fournit à elle seule tous les champs. En particulier, coordonn
 5. Réconcilier dans un staging analytique temporaire, puis faire valider les conflits.
 6. Ne migrer la base principale qu'après tests, sauvegarde vérifiée et autorisation distincte.
 
-## 7. Validation locale
+## 8. Validation locale
 
 Le jeu de tests ciblé couvre le stockage brut, l'empreinte, la déduplication, les checkpoints, le contrôle du débit et la reprise incrémentale.
 
 ```bash
-python -m pytest backend/tests/test_collection_engine.py backend/tests/test_openligadb_collector.py backend/tests/test_whoscored_provider.py -q
+python -m pytest backend/tests/test_collection_engine.py backend/tests/test_openligadb_collector.py backend/tests/test_statsbomb_collector.py backend/tests/test_whoscored_provider.py -q
 python -m compileall -q backend scripts
 ```
 
