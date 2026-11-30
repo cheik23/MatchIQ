@@ -121,8 +121,10 @@ def settle_fixture(
     """Règle toutes les prédictions d'un match. Idempotent."""
     key = fixture_key(match)
     rows = conn.execute(
-        "SELECT prediction_id, market, selection, probability_raw FROM predictions "
-        "WHERE fixture_key=? AND is_backtest=0",
+        "SELECT p.prediction_id, p.market, p.selection, p.probability_raw "
+        "FROM predictions p WHERE p.fixture_key=? AND p.is_backtest=0 "
+        "AND NOT EXISTS (SELECT 1 FROM prediction_outcomes o "
+        "WHERE o.prediction_id=p.prediction_id)",
         (key,),
     ).fetchall()
     settled_count = 0
@@ -134,14 +136,18 @@ def settle_fixture(
         actual = 1.0 if won else 0.0
         brier = (probability - actual) ** 2
         log_loss = -math.log(max(1e-15, probability if won else 1.0 - probability))
-        conn.execute(
-            "INSERT OR REPLACE INTO prediction_outcomes"
+        # Le champ historique `settled` stocke le résultat binaire :
+        # 1 = sélection gagnante, 0 = sélection perdante. La présence de la
+        # ligne prediction_outcomes indique, elle, que la prédiction est réglée.
+        cursor = conn.execute(
+            "INSERT OR IGNORE INTO prediction_outcomes"
             "(prediction_id, fixture_key, home_score, away_score, settled, brier, log_loss, settled_at) "
             "VALUES (?,?,?,?,?,?,?,?)",
             (row["prediction_id"], key, int(home_score), int(away_score), int(won),
              round(brier, 6), round(log_loss, 6), _now()),
         )
-        settled_count += 1
+        if cursor.rowcount == 1:
+            settled_count += 1
     conn.commit()
     return settled_count
 
@@ -151,8 +157,9 @@ def settle_all_finished(conn: sqlite3.Connection) -> dict[str, int]:
     rows = conn.execute(
         "SELECT DISTINCT p.fixture_key, p.match_id, p.competition, p.home_team, p.away_team, "
         "p.kickoff FROM predictions p "
-        "LEFT JOIN prediction_outcomes o ON o.fixture_key = p.fixture_key "
-        "WHERE p.is_backtest=0 AND o.prediction_id IS NULL AND p.match_id <> ''"
+        "WHERE p.is_backtest=0 AND p.match_id <> '' "
+        "AND NOT EXISTS (SELECT 1 FROM prediction_outcomes o "
+        "WHERE o.prediction_id=p.prediction_id)"
     ).fetchall()
     stats = {"fixtures": 0, "settled": 0, "unresolved": 0}
     for row in rows:
