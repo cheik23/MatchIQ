@@ -43,7 +43,8 @@ def main() -> int:
         print("Erreur : indique --list ou les deux identifiants --competition-id et --season-id.", file=sys.stderr)
         return 2
 
-    store = StagingStore(args.staging_db)
+    default_staging = Path.home() / ".local" / "state" / "matchiq" / "statsbomb-research-staging.sqlite3"
+    store = StagingStore(args.staging_db or default_staging)
     with StatsBombOpenDataClient() as client:
         if args.list:
             print(json.dumps(client.fetch_competitions(), ensure_ascii=False, indent=2))
