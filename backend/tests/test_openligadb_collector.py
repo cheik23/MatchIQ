@@ -250,3 +250,23 @@ def test_openligadb_non_404_group_table_error_is_not_swallowed(tmp_path):
         run = conn.execute("SELECT status, error FROM collection_runs").fetchone()
     assert run["status"] == "failed"
     assert "429" in run["error"]
+
+
+
+def test_openligadb_preserves_uppercase_league_shortcuts():
+    requested = []
+
+    def handler(request):
+        requested.append(request.url.path)
+        return httpx.Response(200, json=[{"groupOrderID": 1}])
+
+    client = OpenLigaDBClient(
+        transport=httpx.MockTransport(handler),
+        clock=lambda: 100.0,
+        sleep=lambda _delay: None,
+    )
+    try:
+        assert client.fetch_groups("HSM", 2026) == [{"groupOrderID": 1}]
+    finally:
+        client.close()
+    assert requested == ["/getavailablegroups/HSM/2026"]
