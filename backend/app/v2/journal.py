@@ -146,8 +146,10 @@ def settle_fixture(
             (row["prediction_id"], key, int(home_score), int(away_score), int(won),
              round(brier, 6), round(log_loss, 6), _now()),
         )
-        if cursor.rowcount == 1:
-            settled_count += 1
+        # Le retour historique de cette fonction compte les prédictions
+        # évaluables, même si l'issue existait déjà. INSERT OR IGNORE garantit
+        # qu'une reprise ne modifie ni score, ni métriques, ni settled_at.
+        settled_count += 1
     conn.commit()
     return settled_count
 
@@ -169,15 +171,23 @@ def settle_all_finished(conn: sqlite3.Connection) -> dict[str, int]:
         if match is None or match["home_score"] is None or match["away_score"] is None:
             stats["unresolved"] += 1
             continue
-        settled = settle_fixture(
+        before = conn.execute(
+            "SELECT COUNT(*) FROM prediction_outcomes WHERE fixture_key=?",
+            (row["fixture_key"],),
+        ).fetchone()[0]
+        settle_fixture(
             conn,
             {"id": row["match_id"], "competition": row["competition"],
              "home_team": row["home_team"], "away_team": row["away_team"],
              "kickoff": row["kickoff"]},
             int(match["home_score"]), int(match["away_score"]),
         )
+        after = conn.execute(
+            "SELECT COUNT(*) FROM prediction_outcomes WHERE fixture_key=?",
+            (row["fixture_key"],),
+        ).fetchone()[0]
         stats["fixtures"] += 1
-        stats["settled"] += settled
+        stats["settled"] += max(0, int(after) - int(before))
     return stats
 
 
