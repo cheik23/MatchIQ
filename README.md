@@ -1,79 +1,98 @@
-# MatchIQ v0.2 — Analyste IA local et calendriers élargis
+# MatchIQ 4.0
 
-MatchIQ est un prototype local personnel d'analyse football. Aucun compte utilisateur ni service payant n'est requis pour exécuter le prototype.
+MatchIQ est une plateforme locale d'analyse du football et d'aide à la décision. Le dépôt réunit une interface web, une API Python/FastAPI, des connecteurs de données, des traitements d'identité et de réconciliation des rencontres, des modèles statistiques, des outils de simulation et des garde-fous de décision.
 
-## Démarrage simple sous Windows
+> **État du projet : expérimental / en développement.** Les rapports de validation de novembre 2026 documentent les contrôles réalisés et les limites encore ouvertes. MatchIQ ne garantit ni exactitude prédictive ni rentabilité et ne place aucun pari.
 
-1. Télécharge `MatchIQ_AnalysteIA_v0.3.zip` puis **extrais tout son contenu** dans un dossier. Le dossier extrait s’appelle `MatchIQ_v1`.
-2. Si Python n'est pas installé, double-clique sur `1_INSTALLER_PYTHON.bat`. Cela ouvre WinGet pour installer le gestionnaire Python officiel et gratuit. Quand c'est fini, ferme la fenêtre.
-3. Double-clique sur `2_DEMARRER_MATCHIQ.bat`. Il ouvre le frontend, crée l'environnement local `.venv`, installe les dépendances gratuites et démarre l'API dans une seconde fenêtre PowerShell.
-4. La documentation de l'API est disponible à `http://127.0.0.1:8000/docs` tant que la fenêtre du backend reste ouverte.
-5. Pour les tests, double-clique sur `3_TESTER_MATCHIQ.bat` après le premier démarrage.
+## Fonctionnalités présentes dans le code
 
-Important : ne lance pas les commandes depuis `C:\Users\leanc` si le projet n'est pas dans ce dossier. Les scripts fournis trouvent automatiquement leur dossier et évitent cette erreur.
+- API FastAPI et interface web HTML/CSS/JavaScript.
+- Import et normalisation de calendriers, résultats, classements, cotes et informations joueurs via plusieurs adaptateurs.
+- Résolution d'identité, déduplication, rapprochement multi-sources et traçabilité.
+- Contexte collectif et joueur, modèles de prédiction, simulations et évaluations historiques.
+- Moteur de décision et politique de risque avec exécution manuelle uniquement.
+- Journal prospectif et mécanismes de collecte / règlement locaux.
+- Analyste déterministe et intégration LLM locale expérimentale.
 
-## Démarrage manuel (alternative)
+La présence d'un connecteur dans le dépôt ne signifie pas qu'une source est activée, qu'elle fournit des données actuellement, ni que son utilisation est gratuite ou autorisée sans condition. Vérifier les quotas, la couverture et les licences de chaque fournisseur avant activation.
 
-Ouvre PowerShell dans le dossier extrait `MatchIQ_v1`, puis exécute :
+## État scientifique et limites connues
 
-```powershell
-python --version
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
-```
+Les rapports de `docs/matchiq-v4/` doivent être lus avant d'interpréter les résultats.
 
-Puis ouvre `frontend\index.html` dans le navigateur. L'adresse `127.0.0.1:8000` ne répondra que lorsque le backend est lancé ; sinon, le navigateur affiche `ERR_CONNECTION_REFUSED`.
+- Le dernier gate scientifique qualifie MatchIQ 4.0 de **partiellement validé**.
+- Sur 2 354 rencontres, les comparaisons entre modèle collectif et Elo ne démontrent pas de supériorité statistique générale du collectif.
+- L'analyse individuelle historique est limitée par la disponibilité temporelle prouvable des données.
+- La fusion de sources et d'identités nécessite encore une revue des conflits et des cas ambigus ; aucune fusion automatique ne doit être faite sur le seul nom ou le score.
+- Le suivi prospectif documenté au 30 novembre 2026 ne comporte que 13 rencontres couvertes et aucune rencontre réglée. Il est donc trop tôt pour conclure sur les performances en conditions réelles.
+- La CLV et le ROI ne sont pas démontrés ; les cotes exploitables sont insuffisantes.
+- L'Analyste LLM reste expérimental : les réponses non étayées doivent être rejetées au profit du mode déterministe.
+- Le scheduler documenté fonctionne localement et dépend de la disponibilité de la machine / WSL. Aucun service 24 h/24 n'est fourni par ce dépôt.
 
-## Ce qui fonctionne
+## Garde-fous de décision
 
-- Interface responsive : tableau de bord, calendrier, analyse exploratoire Poisson, comparateur théorique, laboratoire, état des sources et nouvelle section **MatchIQ Analyste IA**.
-- API FastAPI locale : `/health`, `/api/matches`, `/api/predictions`, `/api/value`, `/api/analysis/report`, `/api/analyst/chat`, `/api/analyst/health` et `/api/sources/status`.
-- L'Analyste IA crée des rapports déterministes, offre un chatbot local facultatif via Ollama et revient automatiquement à un mode sans LLM si le modèle ne répond pas.
-- Import du catalogue des compétitions OpenLigaDB : `GET /api/sources/openligadb/leagues?season=2026`.
-- Import de matchs à venir sur plusieurs compétitions en une action : `POST /api/sources/openligadb/import-upcoming` (jusqu'à 12 compétitions par demande, fenêtre de 1 à 180 jours).
-- Les imports sont idempotents par identifiant du fournisseur : relancer l'import met à jour une rencontre importée au lieu d'en créer un doublon.
-- SQLite locale initialisée automatiquement au démarrage ; les données existantes ne sont pas migrées vers PostgreSQL.
-- Schéma PostgreSQL cible dans `database/schema.sql` pour une évolution future.
-- Tests automatisés dans `backend/tests` ; les nouveaux tests n'appellent pas Internet et utilisent des réponses simulées.
-
-## Ajouter davantage de matchs
-
-1. Lance MatchIQ avec `2_DEMARRER_MATCHIQ.bat`.
-2. Dans l'application, ouvre **Matchs** puis clique sur **Découvrir les compétitions**.
-3. Choisis la saison de départ, la période future (30, 60, 90 ou 180 jours) et jusqu'à 12 compétitions proposées par le catalogue OpenLigaDB.
-4. Clique sur **Importer les matchs à venir**. Le calendrier est enregistré dans la base SQLite locale et réapparaît dans la liste des matchs.
-5. Pour ajouter d'autres compétitions, décoche une partie de la sélection puis coche des compétitions différentes et relance l'import.
-
-OpenLigaDB est une source communautaire sans clé API requise. Elle propose des calendriers et résultats dans les compétitions qu'elle couvre ; elle ne garantit pas la couverture de tous les pays ou de toutes les ligues. Respecte les limites et la disponibilité du service, et évite les appels répétitifs inutiles.
-
-**Important :** cette intégration importe des rencontres, pas des cotes bookmaker. MatchIQ n'indique pas qu'un match possède une cote réelle tant qu'aucun fournisseur de cotes n'est connecté. Les statistiques de joueurs, blessures, compositions officielles, xG/xA et tactiques vidéo ne sont pas disponibles grâce à ce seul connecteur.
-
-## Utiliser l'Analyste IA
-
-1. Ouvre **Analyste IA**, choisis un match importé ou de démonstration puis sélectionne **Expert** ou **Maximum**.
-2. Choisis **Expliquer et comparer** ou **Classement argumenté**. Ce dernier mode refuse de classer les value bets réelles lorsqu'il n'existe pas de cotes horodatées et de probabilités suffisamment fondées.
-3. Clique sur **Générer le rapport** puis pose tes questions dans le chat.
-4. Pour l'IA locale, configure `MATCHIQ_OLLAMA_URL` et `MATCHIQ_OLLAMA_MODEL` avant de démarrer le backend. Par défaut, le projet vérifie `http://127.0.0.1:11434` et le modèle `qwen3:8b`. Aucun modèle n'est téléchargé automatiquement.
-5. Si Ollama est indisponible, le mode statistique sans LLM reste fonctionnel.
-
-Les rapports font volontairement apparaître les données manquantes au lieu d'inventer des statistiques d'équipe ou de joueurs.
-
-## Limites assumées de cette version
-
-- Les trois rencontres et les cotes montrées dans le frontend sont **fictives et illustratives**.
-- OpenLigaDB peut être interrogé sur demande pour importer les matchs des compétitions qu’elle annonce, mais aucune cote bookmaker réelle n’est connectée.
-- Le modèle Poisson utilise des paramètres manuels : il n'est ni entraîné ni validé sur des matchs réels.
-- MatchIQ ne place aucun pari et ne promet aucun profit.
-- Les données live sportives et de bookmakers ne sont pas garanties gratuites. Il faudra vérifier les quotas, les licences et la couverture de chaque fournisseur avant d'activer un connecteur.
+La politique documentée comprend notamment : Kelly fractionné, plafonds de mise et d'exposition, edge minimal, cotes fraîches, éligibilité explicite et exécution manuelle (`manual_only`). Une probabilité estimée n'est pas une garantie. Ne jamais utiliser un calcul exploratoire comme ordre de mise.
 
 ## Architecture
 
-- Frontend : HTML/CSS/JavaScript autonome, zéro étape de compilation.
-- Backend : Python + FastAPI.
-- Base locale : SQLite.
-- Schéma relationnel pour l'évolution : PostgreSQL, voir `database/schema.sql`.
+- **Frontend :** `frontend/`
+- **Backend :** Python + FastAPI, `backend/app/`
+- **Tests :** pytest, `backend/tests/`
+- **Automatisation et audits :** `scripts/`
+- **Documentation de validation :** `docs/matchiq-v2/`, `docs/matchiq-v3/`, `docs/matchiq-v4/`
+- **Schéma relationnel cible :** `database/schema.sql`
 
-## Pour garder un coût logiciel à 0 €
+La base SQLite de travail, les sauvegardes, les secrets et les données locales ne sont volontairement pas publiés. Un clone GitHub ne contient donc pas l'historique personnel local.
 
-Tout tourne sur le PC et les dépendances du prototype sont gratuites. Aucun hébergement ou abonnement n'est requis. Une connexion Internet est nécessaire lors de la première installation des dépendances. Les données sportives réelles et certains usages des données historiques peuvent être soumis à des restrictions séparées.
+## Démarrage local
+
+### Linux / WSL
+
+Depuis la racine du dépôt :
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r backend/requirements.txt
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8001
+```
+
+Ouvrir ensuite `frontend/index.html` dans le navigateur. Documentation API : `http://127.0.0.1:8001/docs`.
+
+### Windows
+
+Depuis PowerShell à la racine du dépôt :
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\Start-MatchIQ.ps1
+```
+
+Le script lance le frontend et prépare le backend local. L'API est configurée sur le port 8001.
+
+La première installation requiert Internet. Les clés des fournisseurs doivent être configurées localement et ne doivent jamais être ajoutées au code, aux commits ou aux issues publiques.
+
+## Tests
+
+```bash
+python -m pytest backend/tests -q
+python -m compileall -q backend scripts
+```
+
+Les résultats chiffrés des rapports sont datés et limités au périmètre indiqué dans chaque document. La CI vérifie les tests et la compilation sur les changements futurs ; elle ne remplace pas une validation des données réelles ni les tests d'intégration nécessitant des services externes.
+
+## Données, confidentialité et exclusions
+
+Les éléments suivants sont exclus de Git :
+
+- bases SQLite / fichiers DB locaux ;
+- fichiers `.env`, clés privées et secrets ;
+- environnements virtuels, caches, logs et fichiers temporaires ;
+- sauvegardes, archives et rapports locaux de travail ;
+- connecteur MatchEnDirect et documents préparatoires associés, hors périmètre du projet.
+
+Préserver les sauvegardes locales indépendamment du dépôt. Ne pas publier de données personnelles, de données de compte, de clés API ni de dumps de base.
+
+## Licence
+
+Aucun fichier de licence n'est défini à ce jour. La visibilité publique du dépôt n'accorde pas automatiquement de droit de réutilisation, redistribution ou exploitation. Les fichiers de données et les éléments provenant de tiers peuvent relever de conditions distinctes.

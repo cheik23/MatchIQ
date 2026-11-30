@@ -1,80 +1,59 @@
-
-# Environnement Python et caches
+# Python
 .venv/
 venv/
 **/__pycache__/
 .pytest_cache/
 *.py[cod]
 
-# Secrets locaux
+# Secrets et configuration locale
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
 
-# Sauvegardes et fichiers de travail
-**/*.backup*
-frontend/index.html.*
-backup_*/
-*.log
-
-# Fichiers temporaires SQLite (la base initiale est conservée)
-backend/*.sqlite3-shm
-backend/*.sqlite3-wal
-/frontend/matchiq-elite.css
-/frontend/matchiq-elite.js
-
-# MatchIQ — données et artefacts locaux, non destinés au dépôt
-/backend/*.sqlite3
-/backend/*.sqlite3-*
-/backend/*.db
-/.matchiq-backups/
-/matchiq-review/
-*.zip
-**/*.bak*
-**/*:Zone.Identifier
-/reports/matchiq_backtest_*/
-/reports/matchiq_history_quality_audit_latest.json
-/ubprocess
-/yntaxe Python*
-
-# MatchIQ - fichiers locaux et sensibles
-.env
-.env.*
-!.env.example
+# Bases de données locales
 *.sqlite
 *.sqlite3
 *.sqlite3-*
 *.db
 *.db-*
-*.bak*
-*.Zone.Identifier
-*.zip
 
-# Environnement et fichiers temporaires
-.venv/
-.pytest_cache/
-__pycache__/
-*.py[cod]
+# Sauvegardes, journaux et temporaires
+**/*.backup*
+**/*.bak*
+*.log
+*.tmp
 .tmp/
+frontend/index.html.*
+backup_*/
+.matchiq-backups/
 .matchiq-state/
 .matchiq-locks/
-.matchiq-backups/
 .matchiq-server.pid
 backend/.cache/
-backend/datasets/
+
+# Données et artefacts locaux
+/backend/datasets/
+/reports/
+/matchiq-review/
+*.zip
+**/*:Zone.Identifier
+*.Zone.Identifier
 test-results/
 
-# Anciennes prévisualisations et sources exclues
-matchiq-review/
-backend/app/matchendirect_provider.py
-backend/tests/test_matchendirect_provider.py
-/docs/matchiq-v4/matchendirect-request-draft.md
-
-# Artefacts locaux non destinés à GitHub
-/0
-/0,
-/MatchIQ
-/reports/
+# Fichiers historiques / prévisualisations non retenus
+/frontend/matchiq-elite.css
+/frontend/matchiq-elite.js
 /matchiq-v2-click-fix/
 /patch_matchiq_partial_api_dates_v3.py
 /patch_matchiq_partial_api_dates_v4.py
+/0
+/0,
+/MatchIQ
+
+# MatchEnDirect : hors périmètre
+backend/app/matchendirect_provider.py
+backend/tests/test_matchendirect_provider.py
+/docs/matchiq-v4/matchendirect-request-draft.md
