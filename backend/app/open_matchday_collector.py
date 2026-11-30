@@ -119,10 +119,12 @@ def _stable_match_id(league: LeagueSpec, season: str, row: dict[str, Any]) -> st
         raise OpenMatchdayError(f"Date de match absente ou invalide : {match_date!r}")
     if not home or not away:
         raise OpenMatchdayError("Une ligne match doit contenir home et away.")
-    # Source-local identity: deliberately no fuzzy cross-provider team merging.
+    # Stable source-local identity is based on ordered home/away team names,
+    # not the scheduled date. A postponed fixture therefore retains its ID
+    # when the upstream source changes its date. No cross-provider fuzzy merge.
     pair = f"{home.casefold()}\0{away.casefold()}".encode("utf-8")
     digest = hashlib.sha256(pair).hexdigest()[:20]
-    return f"{league.code}:{season}:{match_date}:{digest}"
+    return f"{league.code}:{season}:{digest}"
 
 
 class OpenMatchdayClient:
@@ -288,6 +290,10 @@ def collect_league_season(
                         "file_sha256": file_sha256,
                         "row_count": len(rows),
                         "match_count": len(grouped),
+                        # This list describes the current upstream snapshot.
+                        # Consumers can ignore old rows no longer present in
+                        # a later file manifest (e.g. stale postponed fixtures).
+                        "external_ids": sorted(grouped),
                         "columns": sorted(rows[0]) if rows else [],
                         "season_code": season,
                     },
