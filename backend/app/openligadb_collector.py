@@ -51,7 +51,7 @@ class CollectionReport:
 
 def validate_league_shortcut(value: str) -> str:
     shortcut = str(value or "").strip()
-    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,19}", shortcut):
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,19}", shortcut):
         raise ValueError("league_shortcut invalide.")
     return shortcut
 
