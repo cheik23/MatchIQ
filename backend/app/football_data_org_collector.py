@@ -1,8 +1,9 @@
 """Collecteur football-data.org v4 pour le calendrier et les scores de saison.
 
-Le plan gratuit couvre les sept championnats ciblés, mais les scores sont
-retardés et les données de match avancées ne sont pas incluses. Le jeton est
-lu uniquement depuis FOOTBALL_DATA_TOKEN et n'est jamais écrit dans le staging.
+Le plan gratuit couvre les sept championnats ciblés, mais les scores et
+horaires sont retardés et les données de match avancées ne sont pas incluses.
+Le jeton est lu uniquement depuis FOOTBALL_DATA_TOKEN et n'est jamais écrit
+dans le staging.
 """
 from __future__ import annotations
 
@@ -18,10 +19,10 @@ from backend.app.collection_engine import Observation, StagingStore
 
 BASE_URL = "https://api.football-data.org/v4"
 SOURCE = "football_data_org"
-LICENSE_ID = "FOOTBALL_DATA_ORG_API_FREE_TIER_TERMS_REVIEW_REQUIRED"
+LICENSE_ID = "FOOTBALL_DATA_ORG_TERMS_REVIEWED_2026-11-30"
 ATTRIBUTION = (
-    "Source: football-data.org (https://www.football-data.org/), API v4. "
-    "Free-tier scores are delayed; respect the account plan and upstream terms."
+    "Football data provided by the Football-Data.org API "
+    "(https://www.football-data.org/)."
 )
 # These seven codes are listed in the provider's Free Tier coverage.
 TOP_SEVEN_CODES: tuple[str, ...] = ("PL", "PD", "BL1", "SA", "FL1", "DED", "PPL")
