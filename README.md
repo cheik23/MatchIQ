@@ -96,3 +96,16 @@ Préserver les sauvegardes locales indépendamment du dépôt. Ne pas publier de
 ## Licence
 
 Aucun fichier de licence n'est défini à ce jour. La visibilité publique du dépôt n'accorde pas automatiquement de droit de réutilisation, redistribution ou exploitation. Les fichiers de données et les éléments provenant de tiers peuvent relever de conditions distinctes.
+
+
+## Collecte multi-sources — sept championnats européens
+
+Un chantier séparé ajoute des collecteurs de données pour la Premier League,
+La Liga, Bundesliga, Serie A, Ligue 1, Eredivisie et Primeira Liga. Il couvre
+les calendriers/résultats, statistiques publiées, cotes historiques sous
+conditions de licence et un corpus historique d'événements Wyscout.
+
+Lire impérativement la matrice de couverture, les restrictions de droits et
+les commandes dans docs/data-sources/top-seven-european-leagues.md avant toute
+collecte. Chaque source écrit dans sa propre base SQLite de staging et ne
+modifie pas la base MatchIQ ni les tables analytiques canoniques.
