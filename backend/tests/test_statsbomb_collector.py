@@ -46,11 +46,11 @@ def test_statsbomb_client_fetches_catalogue_and_event_files():
     assert matches[0]["match_id"] == 100
     assert events[0]["id"] == "event-1"
     assert lineups[0]["team_id"] == 1
-    assert calls == [
-        "/competitions.json",
-        "/matches/2/27.json",
-        "/events/100.json",
-        "/lineups/100.json",
+    assert [path.rsplit("/data/", 1)[-1] for path in calls] == [
+        "competitions.json",
+        "matches/2/27.json",
+        "events/100.json",
+        "lineups/100.json",
     ]
 
 
