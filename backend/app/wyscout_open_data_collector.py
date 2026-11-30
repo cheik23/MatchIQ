@@ -10,7 +10,6 @@ from dataclasses import dataclass
 import re
 import time
 from typing import Any
-from urllib.parse import urljoin
 
 import httpx
 
@@ -197,11 +196,10 @@ class WyscoutOpenDataClient:
         return parse_match_index(markdown)
 
     def fetch_events(self, match: WyscoutMatch) -> list[dict[str, Any]]:
-        if match.match_id <= 0 or "/" in match.path or ".." in match.path.split("/"):
+        expected_path = f"files/{match.match_id}.json"
+        if match.match_id <= 0 or match.path != expected_path:
             raise ValueError("Entrée de match invalide.")
-        url = urljoin(BASE_URL + "/", "processed-v2/" + match.path.removeprefix("files/"))
-        # L'index contient files/<id>.json ; URL finale contrôlée explicitement.
-        url = f"{BASE_URL}/processed-v2/files/{match.match_id}.json"
+        url = f"{BASE_URL}/processed-v2/{expected_path}"
         response = self._get(url)
         assert response is not None
         try:
