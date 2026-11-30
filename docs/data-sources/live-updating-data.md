@@ -5,16 +5,34 @@
 MatchIQ distingue les archives des collectes de saison en cours. Les sources
 historiques Wyscout et Football-Data.co.uk ne sont pas un flux temps réel.
 
-Pour une actualisation gratuite des sept championnats ciblés, le connecteur
+Pour une actualisation des sept championnats ciblés, le connecteur
 football-data.org v4 couvre PL, PD, BL1, SA, FL1, DED et PPL dans le Free Tier.
-Ce plan fournit calendriers, horaires retardés, scores retardés et classements,
-avec une limite annoncée de 10 appels par minute. Il ne comprend pas les
-scores live ni les statistiques avancées (tirs, corners, possession, fautes,
-cartons, etc.). Voir les pages officielles Pricing et Coverage.
+Ce plan fournit les données de base (calendriers, résultats et classements),
+avec scores et horaires retardés et une limite annoncée de 10 appels par
+minute. Il ne comprend pas les scores live ni les statistiques avancées
+(tirs, corners, possession, fautes, cartons, etc.).
 
-Le plan gratuit nécessite un jeton et est soumis aux conditions d'utilisation
-du fournisseur. Il est destiné à un usage gratuit/personnel ; ne pas
-l'intégrer à un produit commercial sans licence écrite. Conserver l'attribution.
+Références officielles consultées le 30 novembre 2026 :
+- https://www.football-data.org/pricing
+- https://www.football-data.org/coverage
+- https://www.football-data.org/client/register
+- https://docs.football-data.org/general/v4/policies.html
+
+Les conditions affichées lors de l'inscription indiquent notamment :
+- une clé API est destinée à une seule application ;
+- la clé doit rester confidentielle et ne doit pas être stockée dans un dépôt
+  open source ;
+- l'application ou le site doit afficher l'attribution exacte :
+  "Football data provided by the Football-Data.org API" ;
+- après résiliation de l'abonnement, le client ne peut plus référencer les
+  données Football-Data sur son propre site ou service.
+
+La page de conditions consultée ne mentionne pas d'interdiction explicite
+d'usage commercial pour le Free Tier ; cela ne remplace pas une vérification
+des conditions applicables à l'application MatchIQ. Ne pas utiliser cette
+source tant que l'inscription et l'usage de la clé pour MatchIQ n'ont pas
+été acceptés par le titulaire du compte. Prévoir l'attribution visible dans
+l'application avant toute exposition des données.
 
 OpenLigaDB reste un complément communautaire, particulièrement pertinent
 pour certaines compétitions allemandes. Sa couverture des sept ligues n'est
@@ -33,15 +51,13 @@ export FOOTBALL_DATA_TOKEN='...'
 Collecte des sept championnats :
 
 ```bash
-python scripts/collect_football_data_org.py --all-seven \
-  --acknowledge-personal-noncommercial-terms
+python scripts/collect_football_data_org.py --all-seven --acknowledge-terms
 ```
 
 Collecte ciblée :
 
 ```bash
-python scripts/collect_football_data_org.py --competition PL \
-  --acknowledge-personal-noncommercial-terms
+python scripts/collect_football_data_org.py --competition PL --acknowledge-terms
 ```
 
 Base de staging par défaut :
