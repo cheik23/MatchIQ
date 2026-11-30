@@ -148,6 +148,59 @@ def test_live_prediction_is_logged_then_settled_and_never_rewritten(tmp_path):
         ).fetchone()[0] == 6
 
 
+def test_journal_summary_aggregates_entire_history_unless_limit_is_explicit():
+    import sqlite3
+
+    from backend.app.v2.journal import journal_summary
+
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.executescript("""
+        CREATE TABLE predictions (
+            prediction_id TEXT PRIMARY KEY,
+            market TEXT NOT NULL,
+            probability_raw REAL NOT NULL,
+            created_at TEXT NOT NULL,
+            is_backtest INTEGER NOT NULL
+        );
+        CREATE TABLE prediction_outcomes (
+            prediction_id TEXT PRIMARY KEY,
+            settled INTEGER NOT NULL,
+            brier REAL,
+            log_loss REAL
+        );
+    """)
+
+    predictions = [
+        (f"p{index:05d}", "home_win", 0.6, f"2026-11-01T{index:05d}+00:00", 0)
+        for index in range(5001)
+    ]
+    conn.executemany("INSERT INTO predictions VALUES (?,?,?,?,?)", predictions)
+    outcomes = [
+        (f"p{index:05d}", index % 2, 0.2, 0.4)
+        for index in range(5000)
+    ]
+    conn.executemany("INSERT INTO prediction_outcomes VALUES (?,?,?,?)", outcomes)
+    conn.commit()
+
+    full = journal_summary(conn)
+    assert full["predictions"] == 5001
+    assert full["settled"] == 5000
+    assert full["pending"] == 1
+    assert full["correct"] == 2500
+    assert full["accuracy"] == pytest.approx(0.5)
+    assert full["brier"] == pytest.approx(0.2)
+    assert full["log_loss"] == pytest.approx(0.4)
+    assert full["scope"] == "all"
+    assert full["by_market"]["home_win"]["n"] == 5000
+
+    recent = journal_summary(conn, limit=5000)
+    assert recent["predictions"] == 5000
+    assert recent["scope"] == "latest"
+    assert recent["limit"] == 5000
+
+    conn.close()
+
 def test_record_predictions_refuses_live_prediction_after_kickoff(tmp_path):
     from backend.app.main import create_app
 
