@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-import json
-
 import httpx
 import pytest
 
 from backend.app.collection_engine import StagingStore
 from backend.app.football_data_org_collector import (
+    ATTRIBUTION,
     COMPETITION_NAMES,
+    LICENSE_ID,
     TOP_SEVEN_CODES,
     FootballDataOrgClient,
     FootballDataOrgError,
@@ -45,6 +45,14 @@ def test_token_is_required_and_never_part_of_the_public_api():
         FootballDataOrgClient(token="")
 
 
+def test_official_attribution_is_present_in_observation_metadata():
+    assert ATTRIBUTION == (
+        "Football data provided by the Football-Data.org API "
+        "(https://www.football-data.org/)."
+    )
+    assert LICENSE_ID == "FOOTBALL_DATA_ORG_TERMS_REVIEWED_2026-11-30"
+
+
 def test_collect_current_matches_and_standings_into_isolated_staging(tmp_path):
     seen = []
 
@@ -79,7 +87,7 @@ def test_collect_current_matches_and_standings_into_isolated_staging(tmp_path):
     ]
     with store._connect() as conn:
         rows = conn.execute(
-            "SELECT dataset, external_id, payload_json, license_id "
+            "SELECT dataset, external_id, payload_json, license_id, attribution "
             "FROM raw_observations WHERE source='football_data_org' "
             "ORDER BY dataset"
         ).fetchall()
@@ -92,9 +100,8 @@ def test_collect_current_matches_and_standings_into_isolated_staging(tmp_path):
     ]
     assert rows[1]["external_id"] == "PL:999001"
     assert '"status":"SCHEDULED"' in rows[1]["payload_json"]
-    assert rows[0]["license_id"] == (
-        "FOOTBALL_DATA_ORG_API_FREE_TIER_TERMS_REVIEW_REQUIRED"
-    )
+    assert rows[0]["license_id"] == LICENSE_ID
+    assert rows[0]["attribution"] == ATTRIBUTION
     assert run["status"] == "completed"
     assert '"scores":"delayed_on_free_tier"' in run["metadata_json"]
 
