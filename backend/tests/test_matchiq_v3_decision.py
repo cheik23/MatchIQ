@@ -16,13 +16,20 @@ from backend.app.v3.competition_state import competition_state, season_label
 from backend.app.v3.decision import (
     KELLY_CAP,
     MIN_EDGE_PERCENT,
+    build_decision,
     collect_odds,
     devig_1x2,
     kelly_fraction,
     market_decision,
     match_verdict,
 )
-from backend.app.v3.learning import calibrate_market, fit_platt, load_samples, validated_models
+from backend.app.v3.learning import (
+    apply as apply_calibration,
+    calibrate_market,
+    fit_platt,
+    load_samples,
+    validated_models,
+)
 
 
 def _conn() -> sqlite3.Connection:
@@ -69,6 +76,79 @@ def _conn() -> sqlite3.Connection:
         """
     )
     return conn
+
+
+def test_build_decision_applies_validated_platt_calibration_and_exposes_raw_probability():
+    conn = _conn()
+    raw_probability = 0.80
+    calibration_model = {
+        "method": "platt",
+        "parameters": {"a": 0.5, "b": -0.1},
+        "value_eligible": True,
+    }
+    calibration = {
+        "status": "ok",
+        "validated_markets": ["home_win"],
+        "value_eligible_markets": ["home_win"],
+        "models": {"home_win": calibration_model},
+    }
+    prediction = {
+        "market_probabilities": {"home_win": raw_probability},
+        "market_labels": {},
+        "model": {"version": "test-v1"},
+        "unified_context": {"mode": "full", "availability": {}},
+    }
+    match = {
+        "id": "test-match",
+        "competition": "England Premier League",
+        "home_team": "Arsenal",
+        "away_team": "Chelsea",
+        "kickoff": "2026-12-01T19:00:00+00:00",
+    }
+
+    result = build_decision(conn, match, prediction, calibration=calibration)
+    item = next(row for row in result["markets"] if row["market"] == "home_win")
+    expected = apply_calibration(raw_probability, calibration_model)
+
+    assert item["model_probability_raw"] == pytest.approx(raw_probability)
+    assert item["model_probability_calibrated"] == pytest.approx(expected)
+    assert item["model_probability"] == pytest.approx(expected)
+    assert item["calibration_method"] == "platt"
+    assert item["calibration_applied"] is True
+    assert result["calibration"]["applied_markets"] == ["home_win"]
+
+
+def test_build_decision_fails_closed_when_calibration_parameters_are_missing():
+    conn = _conn()
+    raw_probability = 0.62
+    calibration = {
+        "status": "ok",
+        "validated_markets": ["home_win"],
+        "value_eligible_markets": ["home_win"],
+        "models": {},
+    }
+    prediction = {
+        "market_probabilities": {"home_win": raw_probability},
+        "market_labels": {},
+        "model": {"version": "test-v1"},
+        "unified_context": {"mode": "full", "availability": {}},
+    }
+    match = {
+        "id": "test-match",
+        "competition": "England Premier League",
+        "home_team": "Arsenal",
+        "away_team": "Chelsea",
+        "kickoff": "2026-12-01T19:00:00+00:00",
+    }
+
+    result = build_decision(conn, match, prediction, calibration=calibration)
+    item = next(row for row in result["markets"] if row["market"] == "home_win")
+
+    assert item["model_probability"] == pytest.approx(raw_probability)
+    assert item["model_probability_calibrated"] is None
+    assert item["calibration_applied"] is False
+    assert result["calibration"]["validated_markets"] == []
+    assert result["calibration"]["value_eligible_markets"] == []
 
 
 # --------------------------------------------------------------------------
