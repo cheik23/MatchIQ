@@ -236,7 +236,48 @@ périmètre.
   désactivé avec budget zéro et droits sous-jacents non vérifiés.
 - La collecte ne place aucun pari.
 
-## 7. Ce qui manque pour une vraie analyse en direct
+## 7. Calibration quotidienne du journal live
+
+L'automate `scripts.matchiq_v3_automation` expose également la tâche
+`calibrate`. Elle :
+- lit uniquement les prédictions live (`is_backtest=0`) déjà réglées ;
+- n'effectue aucun appel réseau et ne consomme aucun quota fournisseur ;
+- exige au moins 300 observations d'entraînement et 100 observations
+  d'évaluation chronologique par marché ;
+- conserve les probabilités brutes et n'active une transformation Platt que
+  si Brier et log loss s'améliorent hors échantillon ;
+- réutilise le résultat si la même fenêtre et les mêmes observations sont
+  présentes ; une modification de prédiction, de score ou d'identité force
+  une nouvelle évaluation ;
+- conserve les calibrations live séparées des calibrations de backtest.
+
+Test manuel sans écriture ni réseau :
+
+```bash
+cd ~/MatchIQ
+PYTHONPATH=. .venv/bin/python -m scripts.matchiq_v3_automation --task calibrate
+```
+
+Exécution réelle après le règlement quotidien :
+
+```bash
+cd ~/MatchIQ
+PYTHONPATH=. .venv/bin/python -m scripts.matchiq_v3_automation --task calibrate --apply
+```
+
+Pour l'ajouter au crontab existant, après la ligne `settle` de 06:15 (heure
+locale du service cron), ajouter :
+
+```cron
+20 6 * * * cd /home/leanc/MatchIQ && mkdir -p .matchiq-state && PYTHONPATH=. .venv/bin/python -m scripts.matchiq_v3_automation --task calibrate --apply >> /home/leanc/MatchIQ/.matchiq-state/calibration.log 2>&1
+```
+
+Le journal d'exécution est `~/.local` n'est pas utilisé ici ; le chemin réel
+est `/home/leanc/MatchIQ/.matchiq-state/calibration.log`. Si le volume
+minimum n'est pas atteint, la tâche renvoie `insufficient_settled` et
+n'enregistre aucun calibrateur.
+
+## 8. Ce qui manque pour une vraie analyse en direct
 
 Le flux quotidien gratuit ne remplace pas une API live et autorisée. Pour
 obtenir des événements en direct, compositions officielles, blessures,
