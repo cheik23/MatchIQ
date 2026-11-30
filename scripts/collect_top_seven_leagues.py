@@ -23,7 +23,8 @@ from backend.app.collection_engine import StagingStore
 from backend.app.open_matchday_collector import (
     LEAGUES_BY_CODE,
     OpenMatchdayClient,
-    collect_top_seven,
+    TOP_SEVEN_LEAGUES,
+    collect_league_season,
 )
 
 
@@ -77,24 +78,49 @@ def main() -> int:
     )
     configured = os.getenv("MATCHIQ_OPEN_MATCHDAY_STAGING_DB")
     store = StagingStore(args.staging_db or configured or default_staging)
-    league_codes = tuple(args.league) if args.league else None
+    league_codes = tuple(args.league) if args.league else tuple(
+        league.code for league in TOP_SEVEN_LEAGUES
+    )
+    if len(set(league_codes)) != len(league_codes):
+        print("Une même ligue a été demandée plusieurs fois.", file=sys.stderr)
+        return 2
 
+    reports = []
+    failures = []
     try:
         with OpenMatchdayClient() as client:
-            reports = collect_top_seven(
-                client,
-                store,
-                season_code=args.season,
-                league_codes=league_codes,
-            )
+            for league_code in league_codes:
+                try:
+                    report = collect_league_season(
+                        client,
+                        store,
+                        league_code=league_code,
+                        season_code=args.season,
+                    )
+                    reports.append(report.__dict__)
+                    print(json.dumps(report.__dict__, ensure_ascii=False))
+                except Exception as exc:
+                    failure = {
+                        "league_code": league_code,
+                        "error": f"{type(exc).__name__}: {exc}",
+                    }
+                    failures.append(failure)
+                    print(json.dumps(failure, ensure_ascii=False), file=sys.stderr)
+                    # Respect the upstream rate-limit response: don't continue
+                    # issuing requests after an explicit HTTP 429.
+                    if "429" in str(exc):
+                        break
     except Exception as exc:
-        print(f"Échec de collecte : {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"Échec du client : {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
 
-    print(json.dumps([report.__dict__ for report in reports], ensure_ascii=False, indent=2))
-    print(json.dumps(store.counts(), ensure_ascii=False, indent=2))
-    print(f"Staging local : {store.path}")
-    return 0
+    print(json.dumps({
+        "completed_leagues": len(reports),
+        "failed_leagues": failures,
+        "staging": store.counts(),
+        "path": str(store.path),
+    }, ensure_ascii=False, indent=2))
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":
