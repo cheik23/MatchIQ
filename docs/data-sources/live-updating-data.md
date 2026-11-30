@@ -124,6 +124,13 @@ garantie permanente : ils changent à chaque publication. Les buts détaillés
 par joueur/minute dans `goals_2627.csv` ne sont pas publiés pour toutes les
 ligues.
 
+Le dépôt upstream expose aussi, dans certains dossiers, des fichiers
+`odds_1x2`, `odds_fixtures`, `odds_markets` et `over25`. Ils ne sont pas
+décrits dans son README, son dictionnaire de données ni sa table de provenance
+au moment de la vérification. Ils sont donc volontairement exclus du collecteur
+Open-Matchday : ne pas les intégrer au modèle de paris sans connaître leur
+fournisseur exact, leurs horodatages et leurs droits de réutilisation.
+
 **Limite de fonctionnement :** cron dans WSL ne s'exécute que si la machine
 Windows et WSL sont démarrés et que le service cron tourne. Cette solution
 n'actualise donc pas les données lorsque le PC est éteint. Il faudra
@@ -204,8 +211,12 @@ périmètre.
   saison courante.
 - **Football-Data.co.uk** : statistiques et cotes historiques ; ses fichiers
   2026/27 sont mis à jour selon leur calendrier de publication, mais ne
-  forment pas un flux temps réel. Conditions d'usage personnel/non
-  commercial et droits amont à respecter.
+  forment pas un flux temps réel. Collecte séparée possible pour le périmètre
+  des sept ligues :
+  `python scripts/collect_football_data_odds.py --all-seven --season 2627
+  --acknowledge-personal-noncommercial-terms`. Les données restent dans un
+  staging distinct, en usage personnel/non commercial uniquement, avec les
+  droits amont à respecter.
 - **StatsBomb Open Data** : publications de recherche limitées ; pas de
   licence commerciale générale.
 
