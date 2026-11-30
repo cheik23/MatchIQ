@@ -20,7 +20,7 @@ def test_catalogue_maps_requested_fields_and_reports_coverage_gaps():
     assert "statsbomb_open_data" in eligible
     assert "whoscored_direct" in restricted
     assert "whoscored_api_sh" in restricted
-    assert plan.uncovered_fields == ("player_season_stats", "gps_tracking")
+    assert plan.uncovered_fields == ("gps_tracking", "player_season_stats")
 
 
 def test_catalogue_include_restricted_only_changes_planning_not_permissions():
