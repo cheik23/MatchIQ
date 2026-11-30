@@ -19,7 +19,6 @@ from datetime import datetime, timezone
 import os
 from pathlib import Path
 import sqlite3
-import threading
 from typing import Any, Callable
 import uuid
 
@@ -249,6 +248,7 @@ class WhoScoredClient:
     ) -> None:
         self.config = config or WhoScoredConfig.from_env()
         self._transport = transport
+        self._http_client: httpx.Client | None = None
         self._clock = clock or (lambda: datetime.now(timezone.utc))
         ledger_path = self.config.ledger_path or (
             Path.home() / ".matchiq-state" / "whoscored-usage.sqlite3"
@@ -308,6 +308,13 @@ class WhoScoredClient:
                 raise ValueError(
                     "tournament exige region_id + tournament_id, ou une URL WhoScored."
                 )
+            if has_url:
+                from urllib.parse import urlparse
+                parsed = urlparse(str(params["url"]))
+                if parsed.scheme != "https" or parsed.hostname not in {
+                    "whoscored.com", "www.whoscored.com"
+                }:
+                    raise ValueError("url doit être une URL HTTPS de whoscored.com.")
         if endpoint == "player-stats" and not any(
             params.get(key) for key in ("stage_id", "team_id", "player_id", "match_id")
         ):
@@ -349,17 +356,18 @@ class WhoScoredClient:
         url = f"{self.config.base_url.rstrip('/')}/{ENDPOINTS[endpoint]}"
 
         try:
-            with httpx.Client(
-                timeout=self.config.timeout_seconds,
-                follow_redirects=False,
-                transport=self._transport,
-                headers={
-                    "x-api-key": str(self.config.api_key),
-                    "Accept": "application/json",
-                    "User-Agent": "MatchIQ/4.0 (optional data connector)",
-                },
-            ) as client:
-                response = client.get(url, params=clean_params)
+            if self._http_client is None:
+                self._http_client = httpx.Client(
+                    timeout=self.config.timeout_seconds,
+                    follow_redirects=False,
+                    transport=self._transport,
+                    headers={
+                        "x-api-key": str(self.config.api_key),
+                        "Accept": "application/json",
+                        "User-Agent": "MatchIQ/4.0 (optional data connector)",
+                    },
+                )
+            response = self._http_client.get(url, params=clean_params)
 
             if response.status_code >= 400:
                 raise WhoScoredResponseError(
@@ -435,7 +443,10 @@ class WhoScoredClient:
         return self.fetch("team", **params)
 
     def close(self) -> None:
-        """No-op: each HTTP request owns and closes its isolated client."""
+        """Close the reusable HTTP session without exposing credentials."""
+        if self._http_client is not None:
+            self._http_client.close()
+            self._http_client = None
 
     def __enter__(self) -> "WhoScoredClient":
         return self
