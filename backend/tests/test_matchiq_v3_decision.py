@@ -401,6 +401,41 @@ def test_overconfident_model_is_calibrated_and_validated():
     assert models["models"]["home_win"]["parameters"]["a"] < 1.0
 
 
+def test_calibration_reuses_unchanged_sample_window_and_recomputes_corrected_data():
+    conn = _conn()
+    rng = random.Random(71)
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    grid = [0.55, 0.65, 0.75, 0.85, 0.95]
+    for index in range(900):
+        probability = grid[index % len(grid)]
+        actual = 1 if rng.random() < probability / 2 else 0
+        _insert_prediction(
+            conn, pid=f"idem-{index}", market="home_win", probability=probability,
+            settled=actual, kickoff=(start + timedelta(hours=index)).isoformat(),
+        )
+
+    first = calibrate_market(conn, "home_win", is_backtest=0)
+    assert first["written"] is True
+    assert first["reused"] is False
+    assert conn.execute("SELECT COUNT(*) FROM calibration_models").fetchone()[0] == 1
+
+    second = calibrate_market(conn, "home_win", is_backtest=0)
+    assert second["written"] is False
+    assert second["reused"] is True
+    assert second["parameters"]["sample_fingerprint"] == first["parameters"]["sample_fingerprint"]
+    assert conn.execute("SELECT COUNT(*) FROM calibration_models").fetchone()[0] == 1
+
+    conn.execute(
+        "UPDATE prediction_outcomes SET settled=1-settled WHERE prediction_id=?",
+        ("idem-899",),
+    )
+    conn.commit()
+    third = calibrate_market(conn, "home_win", is_backtest=0)
+    assert third["written"] is True
+    assert third["reused"] is False
+    assert third["parameters"]["sample_fingerprint"] != first["parameters"]["sample_fingerprint"]
+    assert conn.execute("SELECT COUNT(*) FROM calibration_models").fetchone()[0] == 2
+
 def test_already_calibrated_market_is_validated_without_transformation():
     conn = _conn()
     rng = random.Random(11)
