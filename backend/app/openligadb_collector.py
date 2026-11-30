@@ -121,10 +121,12 @@ class OpenLigaDBClient:
             if wait > 0:
                 self._sleep(wait)
 
+        # Marque l'heure avant l'appel pour appliquer aussi la cadence après
+        # une erreur réseau (aucune relance automatique ne suit).
+        self._last_request_at = self._clock()
         url = f"{BASE_URL}{normalized_path}"
         try:
             response = self._client.get(normalized_path)
-            self._last_request_at = self._clock()
             if response.status_code == 429:
                 raise OpenLigaDBError(
                     "OpenLigaDB a renvoyé HTTP 429. Collecte interrompue sans retry."
