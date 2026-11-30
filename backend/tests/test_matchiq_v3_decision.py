@@ -16,13 +16,20 @@ from backend.app.v3.competition_state import competition_state, season_label
 from backend.app.v3.decision import (
     KELLY_CAP,
     MIN_EDGE_PERCENT,
+    build_decision,
     collect_odds,
     devig_1x2,
     kelly_fraction,
     market_decision,
     match_verdict,
 )
-from backend.app.v3.learning import calibrate_market, fit_platt, load_samples, validated_models
+from backend.app.v3.learning import (
+    apply as apply_calibration,
+    calibrate_market,
+    fit_platt,
+    load_samples,
+    validated_models,
+)
 
 
 def _conn() -> sqlite3.Connection:
@@ -69,6 +76,79 @@ def _conn() -> sqlite3.Connection:
         """
     )
     return conn
+
+
+def test_build_decision_applies_validated_platt_calibration_and_exposes_raw_probability():
+    conn = _conn()
+    raw_probability = 0.80
+    calibration_model = {
+        "method": "platt",
+        "parameters": {"a": 0.5, "b": -0.1},
+        "value_eligible": True,
+    }
+    calibration = {
+        "status": "ok",
+        "validated_markets": ["home_win"],
+        "value_eligible_markets": ["home_win"],
+        "models": {"home_win": calibration_model},
+    }
+    prediction = {
+        "market_probabilities": {"home_win": raw_probability},
+        "market_labels": {},
+        "model": {"version": "test-v1"},
+        "unified_context": {"mode": "full", "availability": {}},
+    }
+    match = {
+        "id": "test-match",
+        "competition": "England Premier League",
+        "home_team": "Arsenal",
+        "away_team": "Chelsea",
+        "kickoff": "2026-12-01T19:00:00+00:00",
+    }
+
+    result = build_decision(conn, match, prediction, calibration=calibration)
+    item = next(row for row in result["markets"] if row["market"] == "home_win")
+    expected = apply_calibration(raw_probability, calibration_model)
+
+    assert item["model_probability_raw"] == pytest.approx(raw_probability)
+    assert item["model_probability_calibrated"] == pytest.approx(expected)
+    assert item["model_probability"] == pytest.approx(expected)
+    assert item["calibration_method"] == "platt"
+    assert item["calibration_applied"] is True
+    assert result["calibration"]["applied_markets"] == ["home_win"]
+
+
+def test_build_decision_fails_closed_when_calibration_parameters_are_missing():
+    conn = _conn()
+    raw_probability = 0.62
+    calibration = {
+        "status": "ok",
+        "validated_markets": ["home_win"],
+        "value_eligible_markets": ["home_win"],
+        "models": {},
+    }
+    prediction = {
+        "market_probabilities": {"home_win": raw_probability},
+        "market_labels": {},
+        "model": {"version": "test-v1"},
+        "unified_context": {"mode": "full", "availability": {}},
+    }
+    match = {
+        "id": "test-match",
+        "competition": "England Premier League",
+        "home_team": "Arsenal",
+        "away_team": "Chelsea",
+        "kickoff": "2026-12-01T19:00:00+00:00",
+    }
+
+    result = build_decision(conn, match, prediction, calibration=calibration)
+    item = next(row for row in result["markets"] if row["market"] == "home_win")
+
+    assert item["model_probability"] == pytest.approx(raw_probability)
+    assert item["model_probability_calibrated"] is None
+    assert item["calibration_applied"] is False
+    assert result["calibration"]["validated_markets"] == []
+    assert result["calibration"]["value_eligible_markets"] == []
 
 
 # --------------------------------------------------------------------------
@@ -316,10 +396,45 @@ def test_overconfident_model_is_calibrated_and_validated():
     assert result["status"] == "validated", result
     assert result["brier_calibrated"] < result["brier_raw"]
     assert result["written"] is True
-    models = validated_models(conn)
+    models = validated_models(conn, source="mixed")
     assert models["validated_markets"] == ["home_win"]
     assert models["models"]["home_win"]["parameters"]["a"] < 1.0
 
+
+def test_calibration_reuses_unchanged_sample_window_and_recomputes_corrected_data():
+    conn = _conn()
+    rng = random.Random(71)
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    grid = [0.55, 0.65, 0.75, 0.85, 0.95]
+    for index in range(900):
+        probability = grid[index % len(grid)]
+        actual = 1 if rng.random() < probability / 2 else 0
+        _insert_prediction(
+            conn, pid=f"idem-{index}", market="home_win", probability=probability,
+            settled=actual, kickoff=(start + timedelta(hours=index)).isoformat(),
+        )
+
+    first = calibrate_market(conn, "home_win", is_backtest=0)
+    assert first["written"] is True
+    assert first["reused"] is False
+    assert conn.execute("SELECT COUNT(*) FROM calibration_models").fetchone()[0] == 1
+
+    second = calibrate_market(conn, "home_win", is_backtest=0)
+    assert second["written"] is False
+    assert second["reused"] is True
+    assert second["parameters"]["sample_fingerprint"] == first["parameters"]["sample_fingerprint"]
+    assert conn.execute("SELECT COUNT(*) FROM calibration_models").fetchone()[0] == 1
+
+    conn.execute(
+        "UPDATE prediction_outcomes SET settled=1-settled WHERE prediction_id=?",
+        ("idem-899",),
+    )
+    conn.commit()
+    third = calibrate_market(conn, "home_win", is_backtest=0)
+    assert third["written"] is True
+    assert third["reused"] is False
+    assert third["parameters"]["sample_fingerprint"] != first["parameters"]["sample_fingerprint"]
+    assert conn.execute("SELECT COUNT(*) FROM calibration_models").fetchone()[0] == 2
 
 def test_already_calibrated_market_is_validated_without_transformation():
     conn = _conn()
@@ -339,7 +454,7 @@ def test_already_calibrated_market_is_validated_without_transformation():
     assert result["parameters"]["a"] == 1.0
     assert result["informative"] is True
     assert result["written"] is True
-    models = validated_models(conn)
+    models = validated_models(conn, source="mixed")
     assert models["validated_markets"] == ["over_2_5"]
     assert models["value_eligible_markets"] == []
 
@@ -361,6 +476,43 @@ def test_uninformative_market_is_rejected():
     assert result["informative"] is False
     assert result["written"] is True
     assert validated_models(conn)["validated_markets"] == []
+
+
+def test_validated_models_isolates_live_calibration_from_backtest():
+    conn = _conn()
+    conn.execute(
+        "INSERT INTO calibration_models "
+        "(calibration_id, market, method, train_end, eval_start, eval_end, "
+        "sample_train, sample_eval, brier_raw, brier_calibrated, logloss_raw, "
+        "logloss_calibrated, ece_raw, ece_calibrated, parameters, status, created_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        ("live-model", "home_win", "platt", "2026-01-01", "2026-01-02",
+         "2026-01-03", 400, 150, 0.25, 0.20, 0.70, 0.60, 0.08, 0.03,
+         '{"a":0.8,"b":-0.1,"source":"live"}', "validated",
+         "2026-01-04T00:00:00+00:00"),
+    )
+    conn.execute(
+        "INSERT INTO calibration_models "
+        "(calibration_id, market, method, train_end, eval_start, eval_end, "
+        "sample_train, sample_eval, brier_raw, brier_calibrated, logloss_raw, "
+        "logloss_calibrated, ece_raw, ece_calibrated, parameters, status, created_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        ("backtest-model", "home_win", "platt", "2026-01-01", "2026-01-02",
+         "2026-01-03", 900, 300, 0.25, 0.10, 0.70, 0.40, 0.08, 0.02,
+         '{"a":0.4,"b":-0.2,"source":"backtest"}', "validated",
+         "2026-01-05T00:00:00+00:00"),
+    )
+    conn.commit()
+
+    live = validated_models(conn)
+    backtest = validated_models(conn, source="backtest")
+    all_sources = validated_models(conn, source="all")
+
+    assert live["models"]["home_win"]["parameters"]["source"] == "live"
+    assert live["models"]["home_win"]["parameters"]["a"] == pytest.approx(0.8)
+    assert backtest["models"]["home_win"]["parameters"]["source"] == "backtest"
+    assert backtest["models"]["home_win"]["parameters"]["a"] == pytest.approx(0.4)
+    assert all_sources["models"]["home_win"]["parameters"]["source"] == "backtest"
 
 
 def test_fit_platt_recovers_identity_on_calibrated_data():

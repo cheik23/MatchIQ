@@ -24,6 +24,25 @@ def test_automation_lock_is_exclusive_and_stale_lock_is_recovered():
     recovered.unlink(missing_ok=True)
 
 
+def test_calibration_task_is_local_quota_free_and_fails_closed_without_samples(tmp_path, monkeypatch):
+    db = tmp_path / "empty.sqlite3"
+    monkeypatch.setattr(automation, "DB", db)
+
+    assert automation.TASKS["calibrate"]["network"] is False
+    dry_run = automation._calibrate(False)
+    assert dry_run["status"] == "dry_run"
+    assert dry_run["network"] is False
+    assert all(value == 0 for value in dry_run["samples"].values())
+
+    applied = automation._calibrate(True)
+    assert applied["status"] == "insufficient"
+    assert applied["network"] is False
+    assert applied["written"] == 0
+    assert all(
+        row["status"] == "insufficient_settled" and row["written"] is False
+        for row in applied["results"]
+    )
+
 def test_automation_error_is_reported_and_lock_is_released(tmp_path, monkeypatch):
     monkeypatch.setattr(automation, "LOCK_DIR", tmp_path / "locks")
     monkeypatch.setattr(automation, "REPORT_DIR", tmp_path / "reports")

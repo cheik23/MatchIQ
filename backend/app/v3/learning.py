@@ -10,6 +10,7 @@ module retourne `insufficient_settled` et n'écrit rien.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import sqlite3
@@ -165,14 +166,15 @@ def load_samples(
     if is_backtest is not None:
         params.append(int(is_backtest))
     rows = conn.execute(
-        "SELECT p.probability_raw, p.kickoff, o.settled "
+        "SELECT p.prediction_id, p.probability_raw, p.kickoff, o.settled "
         "FROM predictions p JOIN prediction_outcomes o ON o.prediction_id = p.prediction_id "
         "WHERE p.market=? AND p.selection=p.market AND o.settled IS NOT NULL" + clause +
-        " ORDER BY p.kickoff ASC",
+        " ORDER BY p.kickoff ASC, p.prediction_id ASC",
         params,
     ).fetchall()
     return [
-        {"probability": float(row["probability_raw"]), "settled": int(row["settled"]),
+        {"prediction_id": str(row["prediction_id"]),
+         "probability": float(row["probability_raw"]), "settled": int(row["settled"]),
          "kickoff": row["kickoff"]}
         for row in rows
     ]
@@ -187,7 +189,7 @@ def calibrate_market(
     min_train: int = MIN_TRAIN,
     min_eval: int = MIN_EVAL,
 ) -> dict[str, Any]:
-    """Entraîne puis évalue hors échantillon ; enregistre le résultat."""
+    """Entraîne puis évalue hors échantillon, sans dupliquer une fenêtre inchangée."""
     samples = load_samples(conn, market, is_backtest=is_backtest)
     total = len(samples)
     if total < min_train + min_eval:
@@ -208,6 +210,68 @@ def calibrate_market(
     if len({row["settled"] for row in train}) < 2:
         return {"market": market, "status": "degenerate_train", "samples": total, "written": False}
 
+    source = "live" if is_backtest == 0 else ("backtest" if is_backtest == 1 else "mixed")
+    train_end = train[-1]["kickoff"] if train else None
+    eval_start = evaluation[0]["kickoff"] if evaluation else None
+    eval_end = evaluation[-1]["kickoff"] if evaluation else None
+    fingerprint_payload = [
+        (str(row.get("prediction_id") or ""), str(row.get("kickoff") or ""),
+         float(row["probability"]), int(row["settled"]))
+        for row in samples
+    ]
+    sample_fingerprint = hashlib.sha256(
+        json.dumps(fingerprint_payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    base_rate = sum(float(row["settled"]) for row in evaluation) / len(evaluation)
+    baseline_brier = base_rate * (1.0 - base_rate)
+
+    # Daily cron runs must be idempotent. Reuse an existing decision only
+    # when source, chronological window AND the actual sample payload match.
+    # A corrected probability/result changes the fingerprint and is reevaluated.
+    has_calibration_table = _has_table(conn, "calibration_models")
+    if has_calibration_table:
+        existing_rows = conn.execute(
+            "SELECT * FROM calibration_models WHERE market=? AND train_end=? "
+            "AND eval_start=? AND eval_end=? ORDER BY created_at DESC",
+            (market, train_end, eval_start, eval_end),
+        ).fetchall()
+        for existing in existing_rows:
+            try:
+                existing_parameters = json.loads(existing["parameters"] or "{}")
+            except (TypeError, ValueError):
+                continue
+            if (
+                existing_parameters.get("source") == source
+                and existing_parameters.get("sample_fingerprint") == sample_fingerprint
+            ):
+                brier_raw_existing = float(existing["brier_raw"]) if existing["brier_raw"] is not None else None
+                ece_raw_existing = float(existing["ece_raw"]) if existing["ece_raw"] is not None else None
+                return {
+                    "market": market,
+                    "status": str(existing["status"]),
+                    "method": str(existing["method"]),
+                    "samples": total,
+                    "train": len(train),
+                    "eval": len(evaluation),
+                    "parameters": existing_parameters,
+                    "brier_raw": brier_raw_existing,
+                    "brier_calibrated": existing["brier_calibrated"],
+                    "baseline_brier": round(baseline_brier, 6),
+                    "informative": (
+                        brier_raw_existing is not None
+                        and brier_raw_existing <= baseline_brier - MIN_INFORMATIVENESS_GAIN
+                    ),
+                    "already_calibrated": (
+                        ece_raw_existing is not None and ece_raw_existing <= MAX_ECE
+                    ),
+                    "logloss_raw": existing["logloss_raw"],
+                    "logloss_calibrated": existing["logloss_calibrated"],
+                    "ece_raw": existing["ece_raw"],
+                    "ece_calibrated": existing["ece_calibrated"],
+                    "written": False,
+                    "reused": True,
+                }
+
     a, b = fit_platt(train)
     brier_raw = _brier(evaluation, 1.0, 0.0)
     brier_cal = _brier(evaluation, a, b)
@@ -215,8 +279,6 @@ def calibrate_market(
     logloss_cal = _log_loss(evaluation, a, b)
     ece_raw = _ece(evaluation, 1.0, 0.0)
     ece_cal = _ece(evaluation, a, b)
-    base_rate = sum(float(row["settled"]) for row in evaluation) / len(evaluation)
-    baseline_brier = base_rate * (1.0 - base_rate)
 
     improves = brier_cal <= brier_raw - MIN_BRIER_GAIN and logloss_cal < logloss_raw
     informative = brier_raw <= baseline_brier - MIN_INFORMATIVENESS_GAIN
@@ -232,9 +294,8 @@ def calibrate_market(
         status, method, params = "rejected", METHOD, {"a": a, "b": b, "method": METHOD}
         brier_used, logloss_used, ece_used = brier_cal, logloss_cal, ece_cal
 
-    params["source"] = (
-        "live" if is_backtest == 0 else ("backtest" if is_backtest == 1 else "mixed")
-    )
+    params["source"] = source
+    params["sample_fingerprint"] = sample_fingerprint
     result = {
         "market": market,
         "status": status,
@@ -253,13 +314,11 @@ def calibrate_market(
         "ece_raw": round(ece_raw, 6),
         "ece_calibrated": round(ece_used, 6),
         "written": False,
+        "reused": False,
     }
-    if _has_table(conn, "calibration_models"):
+    if has_calibration_table:
         import uuid
 
-        train_end = train[-1]["kickoff"] if train else None
-        eval_start = evaluation[0]["kickoff"] if evaluation else None
-        eval_end = evaluation[-1]["kickoff"] if evaluation else None
         conn.execute(
             "INSERT INTO calibration_models (calibration_id, market, competition_family, method,"
             " train_end, eval_start, eval_end, sample_train, sample_eval, brier_raw,"
@@ -276,22 +335,39 @@ def calibrate_market(
         result["written"] = True
     return result
 
+def validated_models(
+    conn: sqlite3.Connection, *, source: str = "live"
+) -> dict[str, Any]:
+    """Dernier calibrateur validé par marché, isolé par provenance.
 
-def validated_models(conn: sqlite3.Connection) -> dict[str, Any]:
-    """Dernier modèle validé par marché (aucun modelage si absent)."""
+    Les calibrations backtest/mixed ne doivent jamais influencer une décision
+    opérationnelle. Le mode `all` est réservé aux écrans d'audit explicites.
+    Les anciennes lignes sans provenance sont exclues par défaut (fail closed).
+    """
+    if source not in {"live", "backtest", "mixed", "all"}:
+        raise ValueError("source must be live, backtest, mixed, or all")
     if not _has_table(conn, "calibration_models"):
-        return {"status": "unavailable", "validated_markets": [], "models": {}}
+        return {
+            "status": "unavailable", "source": source,
+            "validated_markets": [], "models": {},
+        }
     rows = conn.execute(
         # `SELECT *` tolère les schémas de test antérieurs à l'ajout des
-        # colonnes de log loss : l'absence de ces colonnes désactive simplement
-        # l'éligibilité valeur, elle ne doit pas casser la lecture.
+        # colonnes de log loss.
         "SELECT * FROM calibration_models WHERE status='validated' ORDER BY created_at DESC"
     ).fetchall()
     models: dict[str, Any] = {}
     for row in rows:
-        # Un modèle `identity` est calibré (ECE faible, informatif) mais ne
-        # démontre aucun gain de calibration : il ne suffit pas à publier une
-        # value. Seul un calibrateur qui améliore Brier ET log loss l'autorise.
+        try:
+            parameters = json.loads(row["parameters"] or "{}")
+        except (TypeError, ValueError):
+            continue
+        row_source = str(parameters.get("source") or "")
+        if source != "all" and row_source != source:
+            continue
+
+        # Un modèle `identity` peut être correctement calibré sans apporter
+        # de gain démontré : il ne suffit pas à publier une value.
         keys = set(row.keys())
         try:
             value_eligible = (
@@ -309,12 +385,13 @@ def validated_models(conn: sqlite3.Connection) -> dict[str, Any]:
             "brier_raw": row["brier_raw"],
             "brier_calibrated": row["brier_calibrated"],
             "sample_eval": row["sample_eval"],
-            "parameters": json.loads(row["parameters"] or "{}"),
+            "parameters": parameters,
             "created_at": row["created_at"],
             "value_eligible": value_eligible,
         })
     return {
         "status": "ok" if models else "absent",
+        "source": source,
         "validated_markets": sorted(models),
         "value_eligible_markets": sorted(
             market for market, model in models.items() if model["value_eligible"]

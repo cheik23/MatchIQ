@@ -1,9 +1,15 @@
 import json
 import sqlite3
 import tempfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from backend.tests.test_pre_match_prediction import make_app_with_fixture
+
+# Le cache de test doit rester frais quel que soit le jour d'exécution de la CI.
+FRESH_FETCHED_AT = (
+    datetime.now(timezone.utc) - timedelta(hours=1)
+).isoformat(timespec="seconds")
 
 # Format réellement stocké par le script d'actualisation (football-data.org).
 PAYLOAD = {
@@ -34,7 +40,7 @@ PAYLOAD = {
 }
 
 
-def _seed(db_path: Path, fetched_at: str = "2026-11-29T10:15:51+00:00") -> None:
+def _seed(db_path: Path, fetched_at: str = FRESH_FETCHED_AT) -> None:
     with sqlite3.connect(db_path) as conn:
         conn.execute(
             "CREATE TABLE IF NOT EXISTS matchiq_official_standings ("
@@ -62,7 +68,7 @@ def test_official_standings_are_exposed_from_local_cache():
     assert first["rank"] == 1
     assert (first["played"], first["wins"], first["draws"], first["losses"]) == (12, 9, 3, 0)
     assert (first["goals_for"], first["goals_against"], first["goal_difference"]) == (30, 12, 18)
-    assert body["stale"] is False  # observé le 2026-11-29 à 10:15 UTC
+    assert body["stale"] is False
     assert body["competitions"][0]["teams"] == 2
 
 
@@ -87,7 +93,7 @@ def test_official_standings_catalog_without_competition():
     assert body["competitions"] == [{
         "competition": "Premier League",
         "season": "2026",
-        "fetched_at": "2026-11-29T10:15:51+00:00",
+        "fetched_at": FRESH_FETCHED_AT,
         "teams": 2,
         "age_hours": body["competitions"][0]["age_hours"],
         "stale": False,

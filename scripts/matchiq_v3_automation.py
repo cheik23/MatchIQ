@@ -90,10 +90,16 @@ TASKS = {
                 "idempotent par (rencontre, marché, version de modèle).",
     },
     "settle": {
-        "frequency": "quotidien (06:15 UTC)",
+        "frequency": "quotidien (06:15, heure locale)",
         "sources": ["base locale (résultats déjà collectés)"],
         "quota": "aucun appel réseau", "network": False,
         "note": "Règle les prédictions des rencontres terminées ; ne modifie jamais la prédiction.",
+    },
+    "calibrate": {
+        "frequency": "quotidien après le règlement (heure locale)",
+        "sources": ["journal live des prédictions réglées"],
+        "quota": "aucun appel réseau", "network": False,
+        "note": "Évalue les calibrations chronologiques live ; réutilise une fenêtre inchangée et refuse les échantillons insuffisants.",
     },
     "availability": {
         "frequency": "toutes les 3 h, rencontres dans les 36 h",
@@ -455,6 +461,54 @@ def _settle(apply: bool) -> dict:
         conn.close()
 
 
+
+def _calibrate(apply: bool) -> dict:
+    """Évalue les calibrations live après règlement, sans appel réseau."""
+    from backend.app.v2.journal import JOURNAL_MARKETS
+    from backend.app.v3.learning import calibrate_market, load_samples
+
+    conn = sqlite3.connect(DB)
+    conn.row_factory = sqlite3.Row
+    try:
+        sample_counts = {
+            market: len(load_samples(conn, market, is_backtest=0))
+            for market in JOURNAL_MARKETS
+        }
+        if not apply:
+            return {
+                "status": "dry_run",
+                "source": "live",
+                "network": False,
+                "minimum_total_per_market": 400,
+                "samples": sample_counts,
+            }
+
+        results = [
+            calibrate_market(conn, market, is_backtest=0)
+            for market in JOURNAL_MARKETS
+        ]
+        written = sum(bool(item.get("written")) for item in results)
+        reused = sum(bool(item.get("reused")) for item in results)
+        eligible = [item["market"] for item in results if item.get("status") == "validated"]
+        rejected = [item["market"] for item in results if item.get("status") == "rejected"]
+        insufficient = [
+            item["market"] for item in results
+            if str(item.get("status", "")).startswith(("insufficient", "degenerate"))
+        ]
+        return {
+            "status": "applied" if written or reused else "insufficient",
+            "source": "live",
+            "network": False,
+            "written": written,
+            "reused": reused,
+            "validated": eligible,
+            "rejected": rejected,
+            "insufficient": insufficient,
+            "results": results,
+        }
+    finally:
+        conn.close()
+
 def _availability(apply: bool) -> dict:
     if not apply:
         return {"status": "dry_run", "note": "collecte réseau désactivée sans --apply"}
@@ -556,6 +610,8 @@ def main() -> int:
             report.update(_prospective(args.apply))
         elif args.task == "settle":
             report.update(_settle(args.apply))
+        elif args.task == "calibrate":
+            report.update(_calibrate(args.apply))
         elif args.task == "standings":
             report.update(_subprocess("scripts.matchiq_v3_standings", []) if args.apply
                           else {"status": "dry_run"})
