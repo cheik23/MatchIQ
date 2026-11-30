@@ -13,6 +13,7 @@ Environment:
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import os
@@ -97,25 +98,33 @@ class CreditLedger:
         self.path = Path(path).expanduser()
         self._clock = clock or (lambda: datetime.now(timezone.utc))
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(self.path), timeout=10)
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS whoscored_credit_ledger (
-                reservation_id TEXT PRIMARY KEY,
-                month_utc TEXT NOT NULL,
-                credits INTEGER NOT NULL CHECK (credits >= 0),
-                status TEXT NOT NULL CHECK (status IN ('reserved', 'used')),
-                created_at TEXT NOT NULL
+        try:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS whoscored_credit_ledger (
+                    reservation_id TEXT PRIMARY KEY,
+                    month_utc TEXT NOT NULL,
+                    credits INTEGER NOT NULL CHECK (credits >= 0),
+                    status TEXT NOT NULL CHECK (status IN ('reserved', 'used')),
+                    created_at TEXT NOT NULL
+                )
+                """
             )
-            """
-        )
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_whoscored_ledger_month "
-            "ON whoscored_credit_ledger(month_utc, status)"
-        )
-        return conn
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_whoscored_ledger_month "
+                "ON whoscored_credit_ledger(month_utc, status)"
+            )
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
     def reserve(self, monthly_budget: int) -> str:
         if monthly_budget <= 0:
@@ -250,6 +259,10 @@ class WhoScoredClient:
             raise ValueError("Le budget mensuel ne peut pas être négatif.")
         if self.config.timeout_seconds <= 0:
             raise ValueError("Le délai HTTP doit être strictement positif.")
+        if not self.config.base_url.startswith("https://"):
+            raise ValueError("L'URL API WhoScored doit utiliser HTTPS.")
+        if self.config.base_url.rstrip("/") != API_BASE_URL:
+            raise ValueError("L'URL de base du fournisseur n'est pas autorisée.")
         if self.config.enabled and not self.config.api_key:
             raise ValueError(
                 "MATCHIQ_WHOSCORED_ENABLED=true exige MATCHIQ_WHOSCORED_API_KEY."
@@ -420,6 +433,15 @@ class WhoScoredClient:
 
     def fetch_team(self, **params: Any) -> dict[str, Any]:
         return self.fetch("team", **params)
+
+    def close(self) -> None:
+        """No-op: each HTTP request owns and closes its isolated client."""
+
+    def __enter__(self) -> "WhoScoredClient":
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> None:
+        self.close()
 
     def fetch_all_player_stats_pages(
         self,
