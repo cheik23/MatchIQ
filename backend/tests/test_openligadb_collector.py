@@ -185,3 +185,68 @@ def test_league_and_season_inputs_are_validated(tmp_path):
         collect_league_season(client, store, league_shortcut="../bl1", season=2026)
     with pytest.raises(ValueError):
         collect_league_season(client, store, league_shortcut="bl1", season=2200)
+
+
+
+def test_openligadb_404_is_distinguished_from_rate_limit():
+    from backend.app.openligadb_collector import OpenLigaDBNotFound
+
+    client = OpenLigaDBClient(
+        transport=httpx.MockTransport(lambda _request: httpx.Response(404)),
+        clock=lambda: 100.0,
+        sleep=lambda _delay: None,
+    )
+    try:
+        with pytest.raises(OpenLigaDBNotFound):
+            client.fetch_group_table("bl1", 2026)
+    finally:
+        client.close()
+
+
+class FakeOpenLigaDBWithoutGroups(FakeOpenLigaDB):
+    def fetch_groups(self, shortcut, season):
+        return []
+
+    def fetch_season_matches(self, shortcut, season):
+        return [{
+            "matchID": 2002,
+            "team1": {"teamId": 11, "teamName": "Alpha FC"},
+            "team2": {"teamId": 12, "teamName": "Beta FC"},
+            "matchResults": [],
+        }]
+
+
+def test_openligadb_competition_without_groups_uses_season_schedule(tmp_path):
+    store = StagingStore(tmp_path / "staging.sqlite3")
+    report = collect_league_season(
+        FakeOpenLigaDBWithoutGroups(),
+        store,
+        league_shortcut="WM2026",
+        season=2026,
+    )
+    assert report.groups_seen == 0
+    assert report.groups_changed == 0
+    assert report.match_count == 1
+    with store._connect() as conn:
+        row = conn.execute(
+            "SELECT source_url, payload_json FROM raw_observations WHERE dataset='matches'"
+        ).fetchone()
+    assert row["source_url"].endswith("/getmatchdata/WM2026/2026")
+    assert '"matchID":2002' in row["payload_json"]
+
+
+def test_openligadb_non_404_group_table_error_is_not_swallowed(tmp_path):
+    from backend.app.openligadb_collector import OpenLigaDBError
+
+    class RateLimited(FakeOpenLigaDB):
+        def fetch_group_table(self, shortcut, season):
+            raise OpenLigaDBError("HTTP 429")
+
+    store = StagingStore(tmp_path / "staging.sqlite3")
+    client = RateLimited()
+    with pytest.raises(OpenLigaDBError, match="429"):
+        collect_league_season(client, store, league_shortcut="bl1", season=2026)
+    with store._connect() as conn:
+        run = conn.execute("SELECT status, error FROM collection_runs").fetchone()
+    assert run["status"] == "failed"
+    assert "429" in run["error"]
