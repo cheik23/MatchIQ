@@ -116,6 +116,45 @@ SOURCES: tuple[SourceDescriptor, ...] = (
         fields=frozenset({"fixtures", "results", "season_catalogue"}),
         limitations=("Pas de statistiques individuelles ou événementielles exhaustives.",),
     ),
+
+    SourceDescriptor(
+        source="open_matchday",
+        label="open-matchday compilation",
+        rights_status="noncommercial_only_upstream_terms",
+        collector_status="implemented_guarded_cli",
+        datasets=("results", "fixtures", "goals", "file_manifests"),
+        fields=frozenset({
+            "fixtures", "results", "halftime_scores", "shots", "shots_on_target",
+            "fouls", "corners", "halftime_corners", "yellow_cards", "red_cards",
+            "goal_minutes", "goal_scorers",
+        }),
+        limitations=(
+            "Compilation réservée à l'usage informatif/non commercial ; pas d'usage dans un produit payant.",
+            "Les conditions des fournisseurs amont continuent de s'appliquer.",
+            "Colonnes et couverture variables selon ligue, saison et fournisseur.",
+            "Aucun xG, tracking continu ou statistiques avancées garanties.",
+        ),
+    ),
+    SourceDescriptor(
+        source="wyscout_open_data",
+        label="Wyscout Open Event Dataset",
+        rights_status="cc_by_4_0_attribution_required",
+        collector_status="implemented",
+        datasets=("match_index", "events", "players", "teams"),
+        fields=frozenset({
+            "match_events", "event_coordinates", "event_timestamps", "player_ids",
+            "team_ids", "passes", "shots", "duels", "crosses", "dribbles",
+            "tackles", "interceptions", "fouls", "cards", "set_pieces",
+        }),
+        limitations=(
+            "Corpus historique principalement limité à 2017/18.",
+            "Événements publiés pour cinq des sept championnats : Angleterre, Espagne, Allemagne, Italie et France.",
+            "Aucun match Eredivisie ou Primeira Liga dans le corpus domestique publié.",
+            "Positions aux instants d'événements, pas de tracking continu de tous les joueurs.",
+            "Attribution CC BY 4.0 à conserver.",
+        ),
+    ),
+
 )
 
 
@@ -142,6 +181,7 @@ def plan_sources(
     eligible_statuses = {
         "odbl_1_0_attribution_share_alike",
         "research_terms_attribution_required",
+        "cc_by_4_0_attribution_required",
     }
 
     eligible: list[SourceDescriptor] = []
