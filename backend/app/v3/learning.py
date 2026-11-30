@@ -277,21 +277,39 @@ def calibrate_market(
     return result
 
 
-def validated_models(conn: sqlite3.Connection) -> dict[str, Any]:
-    """Dernier modèle validé par marché (aucun modelage si absent)."""
+def validated_models(
+    conn: sqlite3.Connection, *, source: str = "live"
+) -> dict[str, Any]:
+    """Dernier calibrateur validé par marché, isolé par provenance.
+
+    Les calibrations backtest/mixed ne doivent jamais influencer une décision
+    opérationnelle. Le mode `all` est réservé aux écrans d'audit explicites.
+    Les anciennes lignes sans provenance sont exclues par défaut (fail closed).
+    """
+    if source not in {"live", "backtest", "mixed", "all"}:
+        raise ValueError("source must be live, backtest, mixed, or all")
     if not _has_table(conn, "calibration_models"):
-        return {"status": "unavailable", "validated_markets": [], "models": {}}
+        return {
+            "status": "unavailable", "source": source,
+            "validated_markets": [], "models": {},
+        }
     rows = conn.execute(
         # `SELECT *` tolère les schémas de test antérieurs à l'ajout des
-        # colonnes de log loss : l'absence de ces colonnes désactive simplement
-        # l'éligibilité valeur, elle ne doit pas casser la lecture.
+        # colonnes de log loss.
         "SELECT * FROM calibration_models WHERE status='validated' ORDER BY created_at DESC"
     ).fetchall()
     models: dict[str, Any] = {}
     for row in rows:
-        # Un modèle `identity` est calibré (ECE faible, informatif) mais ne
-        # démontre aucun gain de calibration : il ne suffit pas à publier une
-        # value. Seul un calibrateur qui améliore Brier ET log loss l'autorise.
+        try:
+            parameters = json.loads(row["parameters"] or "{}")
+        except (TypeError, ValueError):
+            continue
+        row_source = str(parameters.get("source") or "")
+        if source != "all" and row_source != source:
+            continue
+
+        # Un modèle `identity` peut être correctement calibré sans apporter
+        # de gain démontré : il ne suffit pas à publier une value.
         keys = set(row.keys())
         try:
             value_eligible = (
@@ -309,12 +327,13 @@ def validated_models(conn: sqlite3.Connection) -> dict[str, Any]:
             "brier_raw": row["brier_raw"],
             "brier_calibrated": row["brier_calibrated"],
             "sample_eval": row["sample_eval"],
-            "parameters": json.loads(row["parameters"] or "{}"),
+            "parameters": parameters,
             "created_at": row["created_at"],
             "value_eligible": value_eligible,
         })
     return {
         "status": "ok" if models else "absent",
+        "source": source,
         "validated_markets": sorted(models),
         "value_eligible_markets": sorted(
             market for market, model in models.items() if model["value_eligible"]
