@@ -2,7 +2,7 @@ name: MatchIQ CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/whoscored-data-collector]
   pull_request:
     branches: [main]
 
