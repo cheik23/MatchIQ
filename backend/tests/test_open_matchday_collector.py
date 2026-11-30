@@ -83,6 +83,7 @@ def test_collect_top_seven_stores_source_rows_and_empty_values_as_null(tmp_path)
                for row in rows)
     assert all("non-commercial" in row["attribution"] for row in rows)
     assert '"ht_home":"1"' in rows[0]["payload_json"]
+    assert '"home_shots":"10"' in rows[0]["payload_json"]
 
 
 def test_optional_absent_goal_file_is_recorded_as_unpublished(tmp_path):
@@ -142,3 +143,69 @@ def test_malformed_csv_and_rate_limit_stop_collection():
             limited.fetch_csv(resolve_league("ENG1"), "2627", "results")
     finally:
         limited.close()
+
+
+
+def test_postponed_fixture_keeps_source_identity_when_date_changes():
+    from backend.app.open_matchday_collector import _stable_match_id
+
+    league = resolve_league("ENG1")
+    original = {
+        "date": "2026-12-05",
+        "home": "Alpha FC",
+        "away": "Beta FC",
+    }
+    rescheduled = {
+        "date": "2026-12-12",
+        "home": "Alpha FC",
+        "away": "Beta FC",
+    }
+    assert _stable_match_id(league, "2627", original) == _stable_match_id(
+        league, "2627", rescheduled
+    )
+
+
+def test_results_manifest_lists_the_current_source_snapshot_ids(tmp_path):
+    def handler(request):
+        if request.url.path.endswith("/results_2627.csv"):
+            return httpx.Response(200, text=RESULTS)
+        if request.url.path.endswith("/fixtures_2627.csv"):
+            return httpx.Response(200, text=FIXTURES)
+        if request.url.path.endswith("/goals_2627.csv"):
+            return httpx.Response(200, text=GOALS)
+        return httpx.Response(404)
+
+    client = OpenMatchdayClient(
+        transport=httpx.MockTransport(handler),
+        clock=lambda: 100.0,
+        sleep=lambda _delay: None,
+    )
+    store = StagingStore(tmp_path / "top-seven.sqlite3")
+    try:
+        collect_top_seven(
+            client, store, season_code="2627", league_codes=("ENG1",)
+        )
+    finally:
+        client.close()
+
+    with store._connect() as conn:
+        manifest = conn.execute(
+            "SELECT payload_json FROM raw_observations "
+            "WHERE dataset='file_manifests' "
+            "AND external_id='ENG1:2627:results'"
+        ).fetchone()
+    import json
+    payload = json.loads(manifest["payload_json"])
+    assert payload["match_count"] == 1
+    assert payload["external_ids"] == [
+        _expected_source_match_id()
+    ]
+
+
+def _expected_source_match_id():
+    from backend.app.open_matchday_collector import _stable_match_id
+    return _stable_match_id(
+        resolve_league("ENG1"),
+        "2627",
+        {"date": "2026-08-15", "home": "Alpha FC", "away": "Beta FC"},
+    )
