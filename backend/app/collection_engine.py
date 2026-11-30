@@ -230,6 +230,19 @@ class StagingStore:
             )
         return IngestCounts(seen=seen, inserted=inserted, duplicates=duplicates)
 
+    def has_observation(self, *, source: str, dataset: str, external_id: str) -> bool:
+        """Indique si au moins une version brute de cet enregistrement est déjà en staging."""
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT 1 FROM raw_observations
+                WHERE source = ? AND dataset = ? AND external_id = ?
+                LIMIT 1
+                """,
+                (source, dataset, external_id),
+            ).fetchone()
+        return row is not None
+
     def set_checkpoint(
         self, *, source: str, dataset: str, scope_key: str, value: str
     ) -> None:
