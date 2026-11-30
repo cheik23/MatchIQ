@@ -121,10 +121,8 @@ def settle_fixture(
     """Règle toutes les prédictions d'un match. Idempotent."""
     key = fixture_key(match)
     rows = conn.execute(
-        "SELECT p.prediction_id, p.market, p.selection, p.probability_raw "
-        "FROM predictions p WHERE p.fixture_key=? AND p.is_backtest=0 "
-        "AND NOT EXISTS (SELECT 1 FROM prediction_outcomes o "
-        "WHERE o.prediction_id=p.prediction_id)",
+        "SELECT prediction_id, market, selection, probability_raw FROM predictions "
+        "WHERE fixture_key=? AND is_backtest=0",
         (key,),
     ).fetchall()
     settled_count = 0
