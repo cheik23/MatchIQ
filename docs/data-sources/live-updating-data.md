@@ -54,6 +54,9 @@ sept championnats avec le Python de `.venv`. Il :
   `~/.local/state/matchiq/open-matchday-daily.log` ;
 - ne lit aucun secret et ne touche jamais à `backend/matchiq.sqlite3`.
 
+La saison par défaut est 2026/27 (`2627`). Pour changer de saison, définir
+`MATCHIQ_OPEN_MATCHDAY_SEASON` dans l'environnement avant de lancer le script.
+
 Après avoir récupéré cette branche et vérifié que le script fonctionne une
 première fois, ajoute la tâche cron suivante :
 
