@@ -116,7 +116,7 @@ def _clean_row(row: dict[str | None, Any]) -> dict[str, str | None]:
     for key, value in row.items():
         if key is None:
             continue
-        name = str(key).strip().lstrip("\\ufeff")
+        name = str(key).strip().lstrip("\ufeffï»¿")
         raw = str(value).strip() if value is not None else ""
         result[name] = raw if raw else None
     return result
@@ -167,7 +167,7 @@ class FootballDataClient:
         self._last_request_at: float | None = None
         self._client = httpx.Client(
             timeout=timeout_seconds,
-            follow_redirects=False,
+            follow_redirects=True,
             transport=transport,
             headers={
                 "User-Agent": "MatchIQ/4.0 (football analytics personal research)",
