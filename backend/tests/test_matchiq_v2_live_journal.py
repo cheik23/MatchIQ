@@ -16,6 +16,7 @@ from backend.app.v2.journal import (
     journal_summary,
     record_predictions,
     settle_fixture,
+    settle_all_finished,
 )
 
 FAMILY = "england premier league"
@@ -188,7 +189,19 @@ def test_settle_fixture_is_idempotent_and_keeps_probabilities(tmp_path):
     with connect(db) as conn:
         record_predictions(conn, match, prediction, is_backtest=False)
         assert settle_fixture(conn, match, 3, 1) == 5
-        assert settle_fixture(conn, match, 3, 1) == 5  # idempotent (UPSERT)
+        original_settled_at = {
+            r["prediction_id"]: r["settled_at"]
+            for r in conn.execute(
+                "SELECT prediction_id, settled_at FROM prediction_outcomes"
+            )
+        }
+        assert settle_fixture(conn, match, 3, 1) == 0
+        assert {
+            r["prediction_id"]: r["settled_at"]
+            for r in conn.execute(
+                "SELECT prediction_id, settled_at FROM prediction_outcomes"
+            )
+        } == original_settled_at
         stored = {
             r["market"]: r["probability_raw"]
             for r in conn.execute("SELECT market, probability_raw FROM predictions")
@@ -200,3 +213,54 @@ def test_settle_fixture_is_idempotent_and_keeps_probabilities(tmp_path):
         # 3-1 : victoire domicile, +2,5 et BTTS gagnent ; nul et victoire
         # extérieure perdent => 3 marchés corrects sur 5.
         assert summary["accuracy"] == pytest.approx(3 / 5)
+
+
+def test_settle_all_finished_recovers_partially_settled_fixture(tmp_path):
+    app, db, kickoff = _seed(tmp_path)
+    client = TestClient(app)
+    response = client.get("/api/predictions/pre-match/TEST-LIVE-1")
+    assert response.status_code == 200, response.text
+
+    with connect(db) as conn:
+        predictions = conn.execute(
+            "SELECT prediction_id, fixture_key FROM predictions "
+            "WHERE match_id='TEST-LIVE-1' ORDER BY market"
+        ).fetchall()
+        assert len(predictions) == 6
+
+        # Simule une interruption après l'écriture d'une seule issue.
+        settled_at = "2026-01-01T00:00:00+00:00"
+        conn.execute(
+            "INSERT INTO prediction_outcomes "
+            "(prediction_id, fixture_key, home_score, away_score, settled, brier, log_loss, settled_at) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            (predictions[0]["prediction_id"], predictions[0]["fixture_key"],
+             2, 1, 1, 0.1, 0.2, settled_at),
+        )
+        conn.execute(
+            "UPDATE matches SET kickoff=?, home_score=2, away_score=1 "
+            "WHERE id='TEST-LIVE-1'",
+            ((datetime.now(timezone.utc) - timedelta(hours=1)).isoformat(),),
+        )
+        conn.commit()
+
+        stats = settle_all_finished(conn)
+        assert stats == {"fixtures": 1, "settled": 5, "unresolved": 0}
+
+        outcomes = conn.execute(
+            "SELECT prediction_id, settled_at FROM prediction_outcomes "
+            "WHERE fixture_key=?",
+            (predictions[0]["fixture_key"],),
+        ).fetchall()
+        assert len(outcomes) == 6
+        existing = next(
+            row for row in outcomes
+            if row["prediction_id"] == predictions[0]["prediction_id"]
+        )
+        assert existing["settled_at"] == settled_at
+
+        # Un second passage ne réécrit aucune issue déjà enregistrée.
+        assert settle_all_finished(conn) == {
+            "fixtures": 0, "settled": 0, "unresolved": 0
+        }
+
