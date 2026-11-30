@@ -519,27 +519,76 @@ def build_decision(
     calibration = calibration or {}
     validated = set(calibration.get("validated_markets") or [])
     value_eligible = set(calibration.get("value_eligible_markets") or [])
+    calibration_models = calibration.get("models") or {}
     devig = odds_meta.get("devig") or {}
     fair = odds_meta.get("fair_by_side") or devig.get("fair") or {}
 
     markets = []
+    calibration_used_markets: set[str] = set()
+    calibration_applied_markets: set[str] = set()
+    effective_value_eligible: set[str] = set()
     for market, probability in probabilities.items():
         side = BOOK_SIDES.get(market)
         odd = (odds_meta.get("odds") or {}).get(side) if side else None
-        markets.append(
-            market_decision(
-                market,
-                probability,
-                label=labels.get(market),
-                odd=odd,
-                fair_probability=fair.get(side) if side else None,
-                model_mode=mode,
-                calibrated=market in validated,
-                value_eligible=market in value_eligible,
-                odds_fresh=bool(odds_meta.get("fresh")),
-                book_margin=(odds_meta.get("margin_by_side") or {}).get(side) if side else None,
-            )
+
+        calibration_model = (
+            calibration_models.get(market)
+            if isinstance(calibration_models, dict) else None
         )
+        calibration_ready = (
+            probability is not None
+            and market in validated
+            and isinstance(calibration_model, dict)
+            and isinstance(calibration_model.get("parameters"), dict)
+        )
+        if calibration_ready:
+            params = calibration_model["parameters"]
+            try:
+                a, b = float(params["a"]), float(params["b"])
+                if not (math.isfinite(a) and math.isfinite(b)):
+                    raise ValueError("Non-finite calibration parameters")
+            except (KeyError, TypeError, ValueError, OverflowError):
+                calibration_ready = False
+
+        decision_probability = probability
+        if calibration_ready:
+            from backend.app.v3.learning import apply as apply_calibration
+
+            decision_probability = apply_calibration(float(probability), calibration_model)
+            calibration_used_markets.add(market)
+            if str(calibration_model.get("method") or "").casefold() != "identity":
+                calibration_applied_markets.add(market)
+
+        market_value_eligible = calibration_ready and market in value_eligible
+        if market_value_eligible:
+            effective_value_eligible.add(market)
+
+        entry = market_decision(
+            market,
+            decision_probability,
+            label=labels.get(market),
+            odd=odd,
+            fair_probability=fair.get(side) if side else None,
+            model_mode=mode,
+            calibrated=calibration_ready,
+            value_eligible=market_value_eligible,
+            odds_fresh=bool(odds_meta.get("fresh")),
+            book_margin=(odds_meta.get("margin_by_side") or {}).get(side) if side else None,
+        )
+        entry["model_probability_raw"] = (
+            round(float(probability), 6) if probability is not None else None
+        )
+        entry["model_probability_calibrated"] = (
+            round(float(decision_probability), 6) if calibration_ready else None
+        )
+        entry["calibration_method"] = (
+            calibration_model.get("method") if calibration_ready else None
+        )
+        entry["calibration_applied"] = bool(
+            calibration_ready
+            and str(calibration_model.get("method") or "").casefold() != "identity"
+        )
+        markets.append(entry)
     order = {"value_candidate": 0, "value_unconfirmed": 1, "no_value": 2,
              "avoid": 3, "no_odds": 4}
     markets.sort(key=lambda item: (order.get(item["decision"], 9), item["market"]))
@@ -551,13 +600,13 @@ def build_decision(
     ]
     if not odds_meta.get("fresh"):
         limitations.append("Aucune cote fraîche et complète : aucune décision de valeur n'est possible.")
-    if not validated:
+    if not calibration_used_markets:
         limitations.append(
-            "Aucun modèle calibré hors échantillon n'est enregistré : les écarts positifs restent non confirmés."
+            "Aucun calibrateur validé avec paramètres utilisables : les probabilités brutes sont conservées."
         )
-    elif not value_eligible:
+    elif not effective_value_eligible:
         limitations.append(
-            "Les marchés validés le sont sans gain de calibration démontré : "
+            "Les marchés calibrés ne démontrent pas de gain de calibration suffisant : "
             "aucun candidat valeur n'est publié."
         )
     if mode in {"collective_only", "insufficient_data"}:
@@ -594,8 +643,9 @@ def build_decision(
         "verdict": verdict,
         "markets": markets,
         "calibration": {
-            "validated_markets": sorted(validated),
-            "value_eligible_markets": sorted(value_eligible),
+            "validated_markets": sorted(calibration_used_markets),
+            "value_eligible_markets": sorted(effective_value_eligible),
+            "applied_markets": sorted(calibration_applied_markets),
             "status": calibration.get("status", "absent"),
         },
         "limits": limitations,
