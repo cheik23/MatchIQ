@@ -109,3 +109,20 @@ Lire impérativement la matrice de couverture, les restrictions de droits et
 les commandes dans docs/data-sources/top-seven-european-leagues.md avant toute
 collecte. Chaque source écrit dans sa propre base SQLite de staging et ne
 modifie pas la base MatchIQ ni les tables analytiques canoniques.
+
+
+## Actualisation de la saison en cours
+
+Le périmètre 2026/27 des sept championnats est disponible via Open-Matchday :
+résultats, calendriers, scores à la mi-temps, tirs, tirs cadrés, fautes,
+cartons, corners (dont les splits par mi-temps) et minutes de buts selon la
+couverture. La source upstream est publiée quotidiennement, pas en direct.
+Une tâche locale WSL peut la récupérer vers le staging SQLite dédié, après
+vérification que la publication du jour est disponible.
+
+Consulter impérativement
+[`docs/data-sources/live-updating-data.md`](docs/data-sources/live-updating-data.md)
+pour les statistiques et leur couverture, les restrictions non commerciales,
+la commande de première collecte et l'installation de la tâche quotidienne.
+Aucun déploiement, scheduler cloud ou import automatique vers la base
+analytique principale n'est activé par ce collecteur.
