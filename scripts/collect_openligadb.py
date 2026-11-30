@@ -44,7 +44,8 @@ def main() -> int:
         print("Erreur : indique --league CODE ou --discover.", file=sys.stderr)
         return 2
 
-    store = StagingStore(args.staging_db)
+    default_staging = Path.home() / ".local" / "state" / "matchiq" / "openligadb-staging.sqlite3"
+    store = StagingStore(args.staging_db or default_staging)
     with OpenLigaDBClient() as client:
         if args.discover:
             leagues = client.fetch_available_leagues(args.season)
