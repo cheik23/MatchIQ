@@ -82,8 +82,8 @@ def test_collect_current_matches_and_standings_into_isolated_staging(tmp_path):
     assert report.match_count == 1
     assert report.observations_inserted == 3
     assert seen == [
-        ("/competitions/PL/matches", "unit-test-secret"),
-        ("/competitions/PL/standings", "unit-test-secret"),
+        ("/v4/competitions/PL/matches", "unit-test-secret"),
+        ("/v4/competitions/PL/standings", "unit-test-secret"),
     ]
     with store._connect() as conn:
         rows = conn.execute(
