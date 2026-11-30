@@ -45,7 +45,8 @@ def main() -> int:
         return 2
 
     default_staging = Path.home() / ".local" / "state" / "matchiq" / "openligadb-staging.sqlite3"
-    store = StagingStore(args.staging_db or default_staging)
+    configured_staging = __import__("os").getenv("MATCHIQ_OPENLIGADB_STAGING_DB")
+    store = StagingStore(args.staging_db or configured_staging or default_staging)
     with OpenLigaDBClient() as client:
         if args.discover:
             leagues = client.fetch_available_leagues(args.season)
