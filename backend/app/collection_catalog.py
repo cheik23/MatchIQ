@@ -155,6 +155,28 @@ SOURCES: tuple[SourceDescriptor, ...] = (
         ),
     ),
 
+
+    SourceDescriptor(
+        source="football_data_uk",
+        label="Football-Data.co.uk",
+        rights_status="personal_noncommercial_only_review_required",
+        collector_status="implemented_guarded_cli",
+        datasets=("historical_results_odds", "file_manifests"),
+        fields=frozenset({
+            "fixtures", "results", "halftime_scores", "shots", "shots_on_target",
+            "fouls", "corners", "yellow_cards", "red_cards", "referees",
+            "attendance", "bookmaker_odds", "closing_odds", "pre_match_odds",
+            "market_average_odds", "asian_handicap_odds", "over_under_odds",
+        }),
+        limitations=(
+            "Usage restreint à la recherche personnelle/non commerciale ; licence commerciale non accordée.",
+            "Disponibilité des cotes et statistiques variable selon ligue, bookmaker et saison.",
+            "Les noms des colonnes et bookmakers changent selon les saisons.",
+            "Horodatage des cotes limité aux instantanés publiés par la source.",
+            "Les conditions des sources amont et droits de bases de données restent applicables.",
+        ),
+    ),
+
 )
 
 
