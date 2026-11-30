@@ -1,16 +1,104 @@
 # Actualisation des données de MatchIQ
 
-## Objectif et limites
+## 1. Source quotidienne sans clé API
 
-MatchIQ distingue les archives des collectes de saison en cours. Les sources
-historiques Wyscout et Football-Data.co.uk ne sont pas un flux temps réel.
+Open-Matchday est la source la plus simple pour rafraîchir les données
+actuelles des sept championnats sans clé API. Le dépôt upstream actualise ses
+fichiers par une tâche quotidienne ; le commit de rafraîchissement du
+30 novembre 2026 a été publié à 09:26 UTC. La fréquence amont est quotidienne,
+pas en direct.
 
-Pour une actualisation des sept championnats ciblés, le connecteur
-football-data.org v4 couvre PL, PD, BL1, SA, FL1, DED et PPL dans le Free Tier.
-Ce plan fournit les données de base (calendriers, résultats et classements),
-avec scores et horaires retardés et une limite annoncée de 10 appels par
-minute. Il ne comprend pas les scores live ni les statistiques avancées
-(tirs, corners, possession, fautes, cartons, etc.).
+Pour la saison 2026/27, les fichiers de Premier League, La Liga, Bundesliga,
+Serie A, Ligue 1, Eredivisie et Primeira Liga comprennent :
+- résultats et scores ;
+- calendrier des matchs à venir ;
+- événements/buts lorsque le fichier goals est publié ;
+- statistiques de match présentes dans les CSV, avec des trous selon la
+  compétition et le fournisseur.
+
+Les statistiques disponibles varient par championnat et journée. Le
+collecteur conserve les champs bruts et les valeurs manquantes comme absentes,
+jamais comme zéro. Cette source ne garantit pas xG, compositions, blessures,
+tracking, statistiques événementielles complètes, ni cotes. Elle n'est pas
+un flux live.
+
+**Restriction de droits importante :** le dépôt Open-Matchday indique un
+usage informatif/non commercial uniquement. Il interdit de vendre, concéder
+une licence, sous-licencier ou faire payer l'accès aux données, y compris au
+sein d'un produit payant. Les conditions des fournisseurs amont s'appliquent
+également. Attribution à conserver : open-matchday et les fournisseurs
+concernés. Ne pas utiliser ces données pour un produit MatchIQ commercial
+ou un service payant sans autorisation écrite des ayants droit.
+
+Collecte manuelle (staging isolé) :
+
+```bash
+python scripts/collect_top_seven_leagues.py \
+  --season 2627 --all-seven --acknowledge-noncommercial-terms
+```
+
+La collecte télécharge les fichiers résultats, calendrier et buts des sept
+compétitions, enregistre les manifestes et conserve les versions différentes
+des observations. Les répétitions identiques sont dédupliquées par empreinte
+SHA-256. La base par défaut est :
+
+`~/.local/state/matchiq/open-matchday-noncommercial-staging.sqlite3`
+
+## 2. Automatisation quotidienne locale
+
+Le script `scripts/refresh_open_matchday_daily.sh` exécute la collecte des
+sept championnats avec le Python de `.venv`. Il :
+- utilise la même base staging non commerciale ;
+- empêche deux collectes simultanées avec `flock` ;
+- conserve les journaux dans
+  `~/.local/state/matchiq/open-matchday-daily.log` ;
+- ne lit aucun secret et ne touche jamais à `backend/matchiq.sqlite3`.
+
+Après avoir récupéré cette branche et vérifié que le script fonctionne une
+première fois, ajoute la tâche cron suivante :
+
+```cron
+CRON_TZ=UTC
+30 1 * * * bash /home/leanc/MatchIQ/scripts/refresh_open_matchday_daily.sh
+```
+
+Elle lancera la collecte tous les jours à 01:30 UTC, après la publication
+quotidienne amont prévue autour de 00:00 UTC. Pour l'installer :
+
+```bash
+crontab -e
+```
+
+Puis colle les deux lignes cron ci-dessus et enregistre.
+
+Vérification après la première exécution :
+
+```bash
+tail -n 80 ~/.local/state/matchiq/open-matchday-daily.log
+```
+
+**Limite de fonctionnement :** cron dans WSL ne s'exécute que si la machine
+Windows et WSL sont démarrés et que le service cron tourne. Cette solution
+n'actualise donc pas les données lorsque le PC est éteint. Il faudra
+démarrer/activer le service cron après le lancement de WSL, selon la
+configuration de cette distribution.
+
+Pour une actualisation 24 h/24, PC éteint, un worker hébergé et une base
+persistante distincte dédiés à MatchIQ seront nécessaires. Aucun projet
+Neon, aucune base distante, aucun déploiement et aucun scheduler cloud ne
+sont créés par ce changement.
+
+## 3. football-data.org : alternative API pour les scores retardés
+
+Le connecteur `backend/app/football_data_org_collector.py` et le CLI
+`scripts/collect_football_data_org.py` prennent en charge les sept codes
+PL, PD, BL1, SA, FL1, DED et PPL.
+
+Le Free Tier fournit les données de base : calendriers, résultats et
+classements. Les horaires/scores sont retardés ; pas de scores live ni de
+statistiques avancées. La limite annoncée est de 10 appels par minute.
+Une passe complète avec classements utilise 14 appels, car le collecteur
+effectue un appel matchs et un appel classement par compétition.
 
 Références officielles consultées le 30 novembre 2026 :
 - https://www.football-data.org/pricing
@@ -34,75 +122,67 @@ source tant que l'inscription et l'usage de la clé pour MatchIQ n'ont pas
 été acceptés par le titulaire du compte. Prévoir l'attribution visible dans
 l'application avant toute exposition des données.
 
-OpenLigaDB reste un complément communautaire, particulièrement pertinent
-pour certaines compétitions allemandes. Sa couverture des sept ligues n'est
-pas garantie. Football-Data.co.uk demeure une source de statistiques et de
-cotes historiques/non commerciales ; ne pas l'utiliser comme source
-d'actualisation continue sans autorisation explicite.
+Le collecteur conserve les matchs et classements dans une base de staging
+séparée, avec provenance, attribution et empreintes. Le jeton est lu depuis
+`FOOTBALL_DATA_TOKEN`, jamais écrit dans le staging ou le dépôt.
 
-## Connecteur current-season
-
-Définir le jeton dans l'environnement sans le committer :
+Configuration du jeton et collecte manuelle :
 
 ```bash
-export FOOTBALL_DATA_TOKEN='...'
-```
-
-Collecte des sept championnats :
-
-```bash
+read -rsp "football-data.org token: " FOOTBALL_DATA_TOKEN
+export FOOTBALL_DATA_TOKEN
+echo
 python scripts/collect_football_data_org.py --all-seven --acknowledge-terms
+unset FOOTBALL_DATA_TOKEN
 ```
 
-Collecte ciblée :
-
-```bash
-python scripts/collect_football_data_org.py --competition PL --acknowledge-terms
-```
-
-Base de staging par défaut :
+Base par défaut :
 
 `~/.local/state/matchiq/football-data-org-current-staging.sqlite3`
 
-Le programme utilise deux appels par compétition lorsqu'il collecte les
-classements. Il attend au moins 6,1 secondes entre les appels (10/minute
-maximum) et s'arrête sur HTTP 429. Une passe complète de sept compétitions
-fait donc 14 appels et dure au moins environ 80 secondes.
+## 4. OpenLigaDB : complément communautaire
 
-Chaque match est conservé comme observation brute versionnée par empreinte
-SHA-256. Une collecte identique ne crée pas de doublons ; une modification
-de score, statut ou date crée une nouvelle version. Le jeton n'est jamais
-stocké dans les observations. Aucune écriture n'est faite dans la base
-analytique principale.
+OpenLigaDB est une API communautaire sous ODbL 1.0, particulièrement utile
+pour certaines compétitions allemandes. Le collecteur compare les dates de
+modification des journées via `getlastchangedate` et ne recharge que les
+journées qui ont changé. Sa couverture des sept ligues n'est pas garantie ;
+elle ne remplace donc pas une source de résultats homogène sur tout le
+périmètre.
 
-## Fréquence conseillée
+## 5. Archives : ne pas confondre avec l'actualisation
 
-- Calendriers et classements : une collecte toutes les 6 heures.
-- Journée de match : une collecte toutes les 30 à 60 minutes peut réduire
-  le délai de détection, mais les scores du Free Tier restent retardés par
-  le fournisseur et ne deviennent pas du live.
-- Archives Football-Data.co.uk : contrôle 2 fois par semaine, uniquement
-  quand les fichiers sont publiés et dans le respect des conditions.
-- Wyscout Open Event Dataset : collecte ponctuelle du corpus historique ;
-  aucune actualisation de saison courante.
+- **Wyscout Open Event Dataset** : corpus historique de 1 826 matchs de
+  2017/18 pour cinq championnats, soit 3 071 395 événements individuels
+  dans le staging local actuellement vérifié. Ce n'est pas une source de
+  saison courante.
+- **Football-Data.co.uk** : statistiques et cotes historiques ; ses fichiers
+  2026/27 sont mis à jour selon leur calendrier de publication, mais ne
+  forment pas un flux temps réel. Conditions d'usage personnel/non
+  commercial et droits amont à respecter.
+- **StatsBomb Open Data** : publications de recherche limitées ; pas de
+  licence commerciale générale.
 
-Ne pas lancer une collecte chaque minute : cela consommerait la limite
-gratuite, sans rendre les données plus fraîches que la source.
+## 6. Architecture et sécurité
 
-## Automatisation et disponibilité permanente
+- Les sources restent dans des bases de staging séparées.
+- Les charges brutes, identifiants fournisseur, URL, licence, attribution,
+  horodatages, empreintes SHA-256 et exécutions sont conservés.
+- Les changements de score/statut/date créent une nouvelle version ; les
+  anciennes ne sont pas supprimées automatiquement.
+- Aucun collecteur n'écrit dans `backend/matchiq.sqlite3`.
+- Aucun merge automatique dans les tables canoniques, aucune fusion floue
+  entre équipes/joueurs/matchs, aucune écriture de prédictions.
+- HTTP 429 arrête le collecteur ; aucun retry agressif.
+- Les champs absents restent absents/null, jamais transformés en zéro.
+- WhoScored direct reste non activé sans licence officielle ; API.SH reste
+  désactivé avec budget zéro et droits sous-jacents non vérifiés.
+- La collecte ne place aucun pari.
 
-Une tâche cron/systemd locale ne fonctionne que lorsque le PC/WSL est actif.
-Pour fonctionner PC éteint, l'orchestrateur doit tourner sur un service
-distant autorisé (ex. un worker hébergé avec stockage PostgreSQL persistant),
-avec le jeton stocké dans un gestionnaire de secrets. L'activation d'un
-scheduler distant, d'une base distante ou d'un déploiement ne fait pas partie
-de cette modification : elle nécessite de choisir/confirmer la cible
-d'hébergement et ses conditions de gratuité.
+## 7. Ce qui manque pour une vraie analyse en direct
 
-## Données absentes
-
-Le connecteur gratuit ne doit pas fabriquer de valeurs pour xG, tirs, tirs
-cadrés, corners, possession, pressions, compositions, blessures ou cotes.
-Ces champs restent absents jusqu'à intégration d'une source autorisée qui
-les publie. Les données de la source demeurent isolées jusqu'à validation
-du crosswalk, du schéma canonique et de la qualité.
+Le flux quotidien gratuit ne remplace pas une API live et autorisée. Pour
+obtenir des événements en direct, compositions officielles, blessures,
+statistiques avancées homogènes (xG, xA, tirs, tirs cadrés, corners,
+possession, pressions), tracking et cotes pré-match/live, il faudra une ou
+plusieurs sources sous licence adaptée à MatchIQ. Ne pas combler ces champs
+par des estimations non sourcées.
