@@ -213,10 +213,10 @@ def calibrate_market(
     train_end = train[-1]["kickoff"] if train else None
     eval_start = evaluation[0]["kickoff"] if evaluation else None
     eval_end = evaluation[-1]["kickoff"] if evaluation else None
-    fingerprint_payload = sorted(
+    fingerprint_payload = [
         (str(row.get("kickoff") or ""), float(row["probability"]), int(row["settled"]))
         for row in samples
-    )
+    ]
     sample_fingerprint = hashlib.sha256(
         json.dumps(fingerprint_payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
