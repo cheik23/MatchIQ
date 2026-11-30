@@ -40,7 +40,10 @@ python scripts/collect_top_seven_leagues.py \
 La collecte télécharge les fichiers résultats, calendrier et buts des sept
 compétitions, enregistre les manifestes et conserve les versions différentes
 des observations. Les répétitions identiques sont dédupliquées par empreinte
-SHA-256. La base par défaut est :
+SHA-256. Les manifestes listent les identifiants présents dans chaque
+publication, afin de distinguer les fichiers courants des anciens enregistrements
+de matchs reportés ou supprimés. L'identifiant source d'un match est stable
+lorsque sa date change. La base par défaut est :
 
 `~/.local/state/matchiq/open-matchday-noncommercial-staging.sqlite3`
 
@@ -62,11 +65,15 @@ première fois, ajoute la tâche cron suivante :
 
 ```cron
 CRON_TZ=UTC
-30 1 * * * bash /home/leanc/MatchIQ/scripts/refresh_open_matchday_daily.sh
+0 11 * * * bash /home/leanc/MatchIQ/scripts/refresh_open_matchday_daily.sh
 ```
 
-Elle lancera la collecte tous les jours à 01:30 UTC, après la publication
-quotidienne amont prévue autour de 00:00 UTC. Pour l'installer :
+Elle lancera la collecte tous les jours à 11:00 UTC. Le script interroge
+d'abord le manifeste upstream et ne collecte que si la publication du jour
+est effectivement disponible pour la saison demandée. Le 30 novembre 2026,
+le commit daily upstream a été publié à 09:26 UTC ; l'horaire de 11:00 UTC
+laisse une marge, sans supposer que le fournisseur publie toujours à la
+même minute. Pour l'installer :
 
 ```bash
 crontab -e
@@ -79,6 +86,43 @@ Vérification après la première exécution :
 ```bash
 tail -n 80 ~/.local/state/matchiq/open-matchday-daily.log
 ```
+
+Pour déclencher une première collecte immédiatement, avant de créer le cron :
+
+```bash
+cd ~/MatchIQ
+git fetch origin
+git switch feat/whoscored-data-collector
+git pull --ff-only origin feat/whoscored-data-collector
+source .venv/bin/activate
+python scripts/collect_top_seven_leagues.py \
+  --season 2627 --all-seven --acknowledge-noncommercial-terms
+```
+
+Le collecteur conserve dans les CSV bruts les colonnes statistiques présentes
+dans les résultats : scores FT/HT, tirs, tirs cadrés, fautes, cartons, corners,
+corners par mi-temps et minutes de buts. Au snapshot upstream du 30 novembre
+2026 (matchs terminés jusqu'au 29 novembre), les 7 CSV contenaient 824
+résultats et 1 540 rencontres à venir. Les statistiques HT/tirs/tirs cadrés/
+fautes/cartons étaient renseignées sur 814 des 824 résultats ; les corners
+étaient présents sur les 824. La chronologie des minutes de buts figurait sur
+538 lignes de résultats. La couverture précise par ligue :
+
+| Championnat | Résultats | Calendrier | HT/tirs/fautes/cartons | Corners | Minutes de buts |
+|---|---:|---:|---:|---:|---:|
+| Premier League | 120 | 260 | 110 | 120 | 109 |
+| La Liga | 138 | 242 | 138 | 138 | 120 |
+| Bundesliga | 99 | 207 | 99 | 99 | 91 |
+| Serie A | 128 | 252 | 128 | 128 | 121 |
+| Ligue 1 | 108 | 198 | 108 | 108 | 97 |
+| Eredivisie | 126 | 180 | 126 | 126 | 0 |
+| Primeira Liga | 105 | 201 | 105 | 105 | 0 |
+| **Total** | **824** | **1 540** | **814** | **824** | **538** |
+
+Ces chiffres sont le snapshot upstream inspecté le 30 novembre 2026, pas une
+garantie permanente : ils changent à chaque publication. Les buts détaillés
+par joueur/minute dans `goals_2627.csv` ne sont pas publiés pour toutes les
+ligues.
 
 **Limite de fonctionnement :** cron dans WSL ne s'exécute que si la machine
 Windows et WSL sont démarrés et que le service cron tourne. Cette solution
