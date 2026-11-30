@@ -272,8 +272,8 @@ locale du service cron), ajouter :
 20 6 * * * cd /home/leanc/MatchIQ && mkdir -p .matchiq-state && PYTHONPATH=. .venv/bin/python -m scripts.matchiq_v3_automation --task calibrate --apply >> /home/leanc/MatchIQ/.matchiq-state/calibration.log 2>&1
 ```
 
-Le journal d'exécution est `~/.local` n'est pas utilisé ici ; le chemin réel
-est `/home/leanc/MatchIQ/.matchiq-state/calibration.log`. Si le volume
+Le journal d'exécution est situé dans
+`/home/leanc/MatchIQ/.matchiq-state/calibration.log`. Si le volume
 minimum n'est pas atteint, la tâche renvoie `insufficient_settled` et
 n'enregistre aucun calibrateur.
 
