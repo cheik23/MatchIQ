@@ -166,14 +166,15 @@ def load_samples(
     if is_backtest is not None:
         params.append(int(is_backtest))
     rows = conn.execute(
-        "SELECT p.probability_raw, p.kickoff, o.settled "
+        "SELECT p.prediction_id, p.probability_raw, p.kickoff, o.settled "
         "FROM predictions p JOIN prediction_outcomes o ON o.prediction_id = p.prediction_id "
         "WHERE p.market=? AND p.selection=p.market AND o.settled IS NOT NULL" + clause +
         " ORDER BY p.kickoff ASC, p.prediction_id ASC",
         params,
     ).fetchall()
     return [
-        {"probability": float(row["probability_raw"]), "settled": int(row["settled"]),
+        {"prediction_id": str(row["prediction_id"]),
+         "probability": float(row["probability_raw"]), "settled": int(row["settled"]),
          "kickoff": row["kickoff"]}
         for row in rows
     ]
@@ -214,7 +215,8 @@ def calibrate_market(
     eval_start = evaluation[0]["kickoff"] if evaluation else None
     eval_end = evaluation[-1]["kickoff"] if evaluation else None
     fingerprint_payload = [
-        (str(row.get("kickoff") or ""), float(row["probability"]), int(row["settled"]))
+        (str(row.get("prediction_id") or ""), str(row.get("kickoff") or ""),
+         float(row["probability"]), int(row["settled"]))
         for row in samples
     ]
     sample_fingerprint = hashlib.sha256(
