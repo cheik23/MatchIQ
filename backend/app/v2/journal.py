@@ -260,42 +260,105 @@ def _calibration_buckets(rows: Sequence[dict[str, Any]]) -> list[dict[str, Any]]
 
 
 def journal_summary(
-    conn: sqlite3.Connection, *, is_backtest: bool = False, limit: int = 5000
+    conn: sqlite3.Connection,
+    *,
+    is_backtest: bool = False,
+    limit: int | None = None,
 ) -> dict[str, Any]:
-    """Suivi réel : volume, exactitude, Brier, log loss, calibration."""
-    rows = conn.execute(
-        "SELECT p.prediction_id, p.market, p.selection, p.probability_raw, p.probability_low, "
-        "p.probability_high, p.model_version, p.mode, p.data_coverage, p.competition, "
-        "p.created_at, p.kickoff, o.settled, o.brier, o.log_loss "
-        "FROM predictions p LEFT JOIN prediction_outcomes o ON o.prediction_id = p.prediction_id "
-        "WHERE p.is_backtest=? ORDER BY p.created_at DESC LIMIT ?",
-        (int(is_backtest), limit),
-    ).fetchall()
-    data = [dict(row) for row in rows]
-    settled = [r for r in data if r["settled"] is not None]
-    correct = sum(1 for r in settled if int(r["settled"]) == 1)
-    brier = [float(r["brier"]) for r in settled if r["brier"] is not None]
-    logloss = [float(r["log_loss"]) for r in settled if r["log_loss"] is not None]
-    by_market: dict[str, dict[str, Any]] = {}
-    for row in settled:
-        entry = by_market.setdefault(
-            row["market"], {"n": 0, "correct": 0, "brier": 0.0}
+    """Métriques du journal entier par défaut, calculées directement en SQL.
+
+    ``limit`` permet explicitement une fenêtre récente pour les vues rapides.
+    Sans limite, les volumes, scores et buckets portent sur toutes les
+    prédictions du mode demandé ; aucune troncature silencieuse à 5 000 lignes.
+    """
+    if limit is not None and limit < 1:
+        raise ValueError("limit must be a positive integer or None")
+
+    if limit is None:
+        source_sql = (
+            "FROM predictions p "
+            "LEFT JOIN prediction_outcomes o ON o.prediction_id = p.prediction_id "
+            "WHERE p.is_backtest=?"
         )
-        entry["n"] += 1
-        entry["correct"] += int(row["settled"])
-        entry["brier"] += float(row["brier"] or 0.0)
-    for entry in by_market.values():
-        entry["accuracy"] = round(entry["correct"] / entry["n"], 4) if entry["n"] else None
-        entry["brier"] = round(entry["brier"] / entry["n"], 4) if entry["n"] else None
+        params: tuple[Any, ...] = (int(is_backtest),)
+    else:
+        source_sql = (
+            "FROM (SELECT * FROM predictions WHERE is_backtest=? "
+            "ORDER BY created_at DESC LIMIT ?) p "
+            "LEFT JOIN prediction_outcomes o ON o.prediction_id = p.prediction_id "
+            "WHERE 1=1"
+        )
+        params = (int(is_backtest), int(limit))
+
+    totals = conn.execute(
+        "SELECT COUNT(*) AS predictions, "
+        "SUM(CASE WHEN o.prediction_id IS NOT NULL THEN 1 ELSE 0 END) AS settled, "
+        "SUM(CASE WHEN o.prediction_id IS NOT NULL AND o.settled=1 THEN 1 ELSE 0 END) AS correct, "
+        "AVG(o.brier) AS brier, AVG(o.log_loss) AS log_loss "
+        f"{source_sql}",
+        params,
+    ).fetchone()
+
+    predictions = int(totals["predictions"] or 0)
+    settled = int(totals["settled"] or 0)
+    correct = int(totals["correct"] or 0)
+
+    market_rows = conn.execute(
+        "SELECT p.market, COUNT(o.prediction_id) AS n, "
+        "SUM(CASE WHEN o.settled=1 THEN 1 ELSE 0 END) AS correct, "
+        "AVG(o.brier) AS brier "
+        f"{source_sql} AND o.prediction_id IS NOT NULL "
+        "GROUP BY p.market ORDER BY p.market",
+        params,
+    ).fetchall()
+    by_market: dict[str, dict[str, Any]] = {}
+    for row in market_rows:
+        n = int(row["n"] or 0)
+        market_correct = int(row["correct"] or 0)
+        by_market[str(row["market"])] = {
+            "n": n,
+            "correct": market_correct,
+            "accuracy": round(market_correct / n, 4) if n else None,
+            "brier": round(float(row["brier"]), 4) if row["brier"] is not None else None,
+        }
+
+    bucket_rows = conn.execute(
+        "SELECT "
+        "CASE WHEN CAST(p.probability_raw * 10 AS INTEGER) < 0 THEN 0 "
+        "WHEN CAST(p.probability_raw * 10 AS INTEGER) > 9 THEN 9 "
+        "ELSE CAST(p.probability_raw * 10 AS INTEGER) END AS bucket, "
+        "COUNT(*) AS n, AVG(p.probability_raw) AS predicted, "
+        "AVG(o.settled) AS observed "
+        f"{source_sql} AND o.prediction_id IS NOT NULL "
+        "GROUP BY bucket ORDER BY bucket",
+        params,
+    ).fetchall()
+    calibration = []
+    for row in bucket_rows:
+        bucket = int(row["bucket"])
+        predicted = float(row["predicted"])
+        observed = float(row["observed"])
+        calibration.append({
+            "bucket": f"{bucket * 10}-{bucket * 10 + 10}%",
+            "n": int(row["n"]),
+            "predicted": round(predicted, 4),
+            "observed": round(observed, 4),
+            "gap": round(observed - predicted, 4),
+        })
+
+    brier = float(totals["brier"]) if totals["brier"] is not None else None
+    log_loss = float(totals["log_loss"]) if totals["log_loss"] is not None else None
     return {
-        "predictions": len(data),
-        "settled": len(settled),
-        "pending": len(data) - len(settled),
+        "predictions": predictions,
+        "settled": settled,
+        "pending": predictions - settled,
         "correct": correct,
-        "accuracy": round(correct / len(settled), 4) if settled else None,
-        "brier": round(sum(brier) / len(brier), 4) if brier else None,
-        "log_loss": round(sum(logloss) / len(logloss), 4) if logloss else None,
+        "accuracy": round(correct / settled, 4) if settled else None,
+        "brier": round(brier, 4) if brier is not None else None,
+        "log_loss": round(log_loss, 4) if log_loss is not None else None,
         "by_market": by_market,
-        "calibration": _calibration_buckets(settled),
+        "calibration": calibration,
         "is_backtest": bool(is_backtest),
+        "scope": "all" if limit is None else "latest",
+        "limit": limit,
     }
