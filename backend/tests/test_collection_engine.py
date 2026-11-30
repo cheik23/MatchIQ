@@ -118,3 +118,15 @@ def test_invalid_json_payload_is_rejected_without_partial_insert(tmp_path):
     finally:
         store.finish_run(run_id, status="failed", error="invalid test payload")
     assert store.counts()["observations"] == 0
+
+
+
+def test_staging_store_refuses_primary_matchiq_database_path(tmp_path, monkeypatch):
+    primary = tmp_path / "main.sqlite3"
+    monkeypatch.setenv("MATCHIQ_DB_PATH", str(primary))
+    try:
+        StagingStore(primary)
+        assert False, "La base principale ne doit pas être acceptée comme staging."
+    except ValueError as exc:
+        assert "base principale MatchIQ" in str(exc)
+    assert not primary.exists()
