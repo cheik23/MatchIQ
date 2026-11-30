@@ -16,7 +16,8 @@
 
 ## 2. Stockage isolé
 
-Module : `backend/app/collection_engine.py`
+Module : `backend/app/collection_engine.py`  
+Catalogue de couverture : `backend/app/collection_catalog.py`
 
 Le fichier de staging est placé par défaut dans :
 
@@ -150,7 +151,7 @@ Le module `backend/app/whoscored_provider.py` est un client d'un service tiers A
 | StatsBomb Open Data | Événements détaillés, lineups, identifiants, coordonnées d'actions et 360 pour certains matchs | Collecteur de recherche ajouté ; disponibilité limitée aux matchs publiés et conditions de recherche/attribution à respecter |
 | ESPN | Calendriers et résultats pour certaines compétitions | Connecteur existant |
 | OpenFootball | Données historiques de calendriers/résultats selon les dépôts | Connecteurs/imports existants |
-| WhoScored via API.SH | Endpoints de compétitions, matchs, profils et statistiques annoncés par un tiers | Client optionnel existant ; clé/licence à valider |
+| WhoScored via API.SH | Endpoints de compétitions, matchs, profils et statistiques annoncés par un tiers | Client optionnel existant ; droits de collecte et de réutilisation à vérifier, reste désactivé |
 | WhoScored direct | Pages publiques détaillées | Pas de téléchargement automatisé sans licence officielle |
 
 Aucune source ne fournit à elle seule tous les champs. En particulier, coordonnées d'événements et séquences d'actions ne sont pas un tracking continu de chaque joueur et du ballon à chaque image.
@@ -166,10 +167,10 @@ Aucune source ne fournit à elle seule tous les champs. En particulier, coordonn
 
 ## 8. Validation locale
 
-Le jeu de tests ciblé couvre le stockage brut, l'empreinte, la déduplication, les checkpoints, le contrôle du débit et la reprise incrémentale.
+Le catalogue `collection_catalog.py` associe des champs demandés aux sources connues et signale les champs non couverts. Il n'active aucun connecteur et ne donne aucun droit.\n\nLe jeu de tests ciblé couvre le stockage brut, l'empreinte, la déduplication, les checkpoints, le contrôle du débit, la collecte StatsBomb et la reprise incrémentale.
 
 ```bash
-python -m pytest backend/tests/test_collection_engine.py backend/tests/test_openligadb_collector.py backend/tests/test_statsbomb_collector.py backend/tests/test_whoscored_provider.py -q
+python -m pytest backend/tests/test_collection_engine.py backend/tests/test_collection_catalog.py backend/tests/test_openligadb_collector.py backend/tests/test_statsbomb_collector.py backend/tests/test_whoscored_provider.py -q
 python -m compileall -q backend scripts
 ```
 
