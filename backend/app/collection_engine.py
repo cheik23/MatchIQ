@@ -50,6 +50,14 @@ class StagingStore:
 
     def __init__(self, path: str | Path | None = None) -> None:
         self.path = Path(path or default_staging_path()).expanduser().resolve()
+        default_primary = Path(__file__).resolve().parents[1] / "matchiq.sqlite3"
+        primary_db = Path(
+            os.getenv("MATCHIQ_DB_PATH", str(default_primary))
+        ).expanduser().resolve()
+        if self.path == primary_db:
+            raise ValueError(
+                "La base de staging ne peut pas être la base principale MatchIQ."
+            )
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
