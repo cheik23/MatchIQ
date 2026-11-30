@@ -142,8 +142,6 @@ def plan_sources(
     eligible_statuses = {
         "odbl_1_0_attribution_share_alike",
         "research_terms_attribution_required",
-        "provider_terms_review_required",
-        "repository_data_terms_review_required",
     }
 
     eligible: list[SourceDescriptor] = []
