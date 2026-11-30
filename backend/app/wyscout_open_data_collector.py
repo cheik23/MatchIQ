@@ -33,11 +33,11 @@ DEFAULT_MIN_INTERVAL_SECONDS = 0.5
 
 # The published event index has no Eredivisie or Primeira Liga competition file.
 LEAGUE_FILE_ALIASES: dict[str, tuple[str, ...]] = {
-    "ENG1": ("english_premier", "premier_league"),
-    "ESP1": ("spanish_la_liga", "la_liga"),
-    "GER1": ("german_bundesliga", "bundesliga"),
-    "ITA1": ("italian_serie_a", "serie_a"),
-    "FRA1": ("french_ligue_1", "ligue_1"),
+    "ENG1": ("matches_england",),
+    "ESP1": ("matches_spain",),
+    "GER1": ("matches_germany",),
+    "ITA1": ("matches_italy",),
+    "FRA1": ("matches_france",),
     "NED1": (),
     "POR1": (),
 }
