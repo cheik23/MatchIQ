@@ -1,0 +1,59 @@
+/* MATCHIQ_PWA_RESPONSIVE_V1 */
+html { -webkit-text-size-adjust: 100%; }
+body { min-width: 320px; }
+img, video, canvas, svg { max-width: 100%; }
+input, select, textarea, button { font: inherit; }
+input, select, textarea { max-width: 100%; }
+button, a, input, select { touch-action: manipulation; }
+button, select, input[type="checkbox"], input[type="radio"] {
+  min-height: 40px;
+}
+pre, code { overflow-wrap: anywhere; }
+table { max-width: 100%; }
+#miqAnalysisGrid { min-width: 0; }
+#miqReportColumn, #miqBestChoices, #miqMultiVoice { min-width: 0; }
+#miqBestChoices, #miqMultiVoice { overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  body { font-size: 15px; }
+  main, .main-content, .content, .app-content {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .container, .main-container, .dashboard-container {
+    width: 100%;
+    max-width: 100%;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  #miqAnalysisGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  #miqBestChoices, #miqMultiVoice {
+    border-radius: 14px;
+    padding: 14px;
+    margin-top: 12px;
+  }
+  #miqBestChoices .miq-title,
+  #miqMultiVoice .miqmv-title { font-size: 19px; }
+  #miqMultiVoice .miqmv-options { max-height: 35vh; }
+  #miqMultiVoice .miqmv-actions { gap: 7px; }
+  #miqMultiVoice .miqmv-btn {
+    min-height: 42px;
+    max-width: 100%;
+    white-space: normal;
+  }
+  #reportOutput { overflow-wrap: anywhere; }
+  #reportOutput table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+  }
+}
+@media (max-width: 420px) {
+  #miqBestChoices, #miqMultiVoice { padding: 11px; }
+  #miqBestChoices .miq-pick { padding: 10px; }
+  #miqMultiVoice .miqmv-top { display: block; }
+}

@@ -1,0 +1,22 @@
+{
+  "event_id": "live_test123",
+  "bookmaker_key": "sportsbet",
+  "bookmaker_name": "Sportsbet",
+  "bookmaker_region": "au",
+  "market_key": "h2h",
+  "selection": "Arsenal",
+  "line": null,
+  "decimal_odds": 2.1,
+  "captured_at": "2026-11-30T04:00:00+00:00",
+  "freshness_seconds": 120,
+  "devigged_p": 0.476,
+  "event": {
+    "event_id": "live_test123",
+    "sport_key": "soccer_epl",
+    "league_title": "EPL",
+    "commence_time": "2026-12-01T20:00:00Z",
+    "home_team": "Arsenal",
+    "away_team": "Chelsea",
+    "status": "scheduled"
+  }
+}

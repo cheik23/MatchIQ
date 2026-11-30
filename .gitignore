@@ -1,0 +1,80 @@
+
+# Environnement Python et caches
+.venv/
+venv/
+**/__pycache__/
+.pytest_cache/
+*.py[cod]
+
+# Secrets locaux
+.env
+.env.*
+!.env.example
+
+# Sauvegardes et fichiers de travail
+**/*.backup*
+frontend/index.html.*
+backup_*/
+*.log
+
+# Fichiers temporaires SQLite (la base initiale est conservée)
+backend/*.sqlite3-shm
+backend/*.sqlite3-wal
+/frontend/matchiq-elite.css
+/frontend/matchiq-elite.js
+
+# MatchIQ — données et artefacts locaux, non destinés au dépôt
+/backend/*.sqlite3
+/backend/*.sqlite3-*
+/backend/*.db
+/.matchiq-backups/
+/matchiq-review/
+*.zip
+**/*.bak*
+**/*:Zone.Identifier
+/reports/matchiq_backtest_*/
+/reports/matchiq_history_quality_audit_latest.json
+/ubprocess
+/yntaxe Python*
+
+# MatchIQ - fichiers locaux et sensibles
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.bak*
+*.Zone.Identifier
+*.zip
+
+# Environnement et fichiers temporaires
+.venv/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+.tmp/
+.matchiq-state/
+.matchiq-locks/
+.matchiq-backups/
+.matchiq-server.pid
+backend/.cache/
+backend/datasets/
+test-results/
+
+# Anciennes prévisualisations et sources exclues
+matchiq-review/
+backend/app/matchendirect_provider.py
+backend/tests/test_matchendirect_provider.py
+/docs/matchiq-v4/matchendirect-request-draft.md
+
+# Artefacts locaux non destinés à GitHub
+/0
+/0,
+/MatchIQ
+/reports/
+/matchiq-v2-click-fix/
+/patch_matchiq_partial_api_dates_v3.py
+/patch_matchiq_partial_api_dates_v4.py

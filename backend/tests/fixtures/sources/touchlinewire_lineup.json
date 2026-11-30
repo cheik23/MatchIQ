@@ -1,0 +1,241 @@
+{
+  "club": "Arsenal",
+  "slug": "arsenal",
+  "team_id": 1,
+  "formation": "4-2-3-1",
+  "raw_formation": "4-2-3-1",
+  "manager": "Mikel Arteta",
+  "tactical_confidence_rate": 0.92,
+  "penalties": "Bukayo Saka / Viktor Gyökeres",
+  "free_kicks": "Declan Rice / Bukayo Saka",
+  "corners": "Declan Rice / Bukayo Saka",
+  "starters_count": 11,
+  "starters": [
+    {
+      "id": 1,
+      "name": "David Raya Martín",
+      "web_name": "Raya",
+      "position": "GK",
+      "sub_position": "GK",
+      "slot_id": "gk",
+      "slot_label": "GK",
+      "slot_position": "GK",
+      "status": "d",
+      "likelihood": 50,
+      "starts": 11,
+      "gemini_intel": {
+        "diagnosis": "Recovering from a left shoulder injury sustained against Newcastle. Back in partial training and facing a late fitness call ahead of the Man",
+        "status": "doubtful",
+        "likelihood": 50,
+        "source": "Grounded Press Briefing",
+        "tactical_summary": "I don't know, we still have a few hours before the game, so we're just trying to get everybody back. [Asked if there is hope he is available:] Yes."
+      }
+    },
+    {
+      "id": 8,
+      "name": "Riccardo Calafiori",
+      "web_name": "Calafiori",
+      "position": "DEF",
+      "sub_position": "LB",
+      "slot_id": "lb",
+      "slot_label": "LB",
+      "slot_position": "DEF",
+      "status": "a",
+      "likelihood": 95,
+      "starts": 10
+    },
+    {
+      "id": 4,
+      "name": "Gabriel dos Santos Magalhães",
+      "web_name": "Gabriel",
+      "position": "DEF",
+      "sub_position": "CB",
+      "slot_id": "cb1",
+      "slot_label": "CB",
+      "slot_position": "DEF",
+      "status": "a",
+      "likelihood": 95,
+      "starts": 11
+    },
+    {
+      "id": 31,
+      "name": "Ezri Konsa Ngoyo",
+      "web_name": "Konsa",
+      "position": "DEF",
+      "sub_position": "CB",
+      "slot_id": "cb2",
+      "slot_label": "CB",
+      "slot_position": "DEF",
+      "status": "a",
+      "likelihood": 95,
+      "starts": 9
+    },
+    {
+      "id": 5,
+      "name": "Jurriën Timber",
+      "web_name": "J.Timber",
+      "position": "DEF",
+      "sub_position": "RB",
+      "slot_id": "rb",
+      "slot_label": "RB",
+      "slot_position": "DEF",
+      "status": "a",
+      "likelihood": 95,
+      "starts": 4
+    },
+    {
+      "id": 452,
+      "name": "Bruno Guimarães Rodriguez Moura",
+      "web_name": "Bruno G.",
+      "position": "MID",
+      "sub_position": "CDM",
+      "slot_id": "dm1",
+      "slot_label": "LDM",
+      "slot_position": "MID",
+      "status": "a",
+      "likelihood": 95,
+      "starts": 5
+    },
+    {
+      "id": 17,
+      "name": "Mikel Merino Zazón",
+      "web_name": "Merino",
+      "position": "MID",
+      "sub_position": "CM",
+      "slot_id": "dm2",
+      "slot_label": "RDM",
+      "slot_position": "MID",
+      "status": "a",
+      "likelihood": 95,
+      "starts": 1
+    },
+    {
+      "id": 557,
+      "name": "Christos Tzolis",
+      "web_name": "Tzolis",
+      "position": "MID",
+      "sub_position": "LW",
+      "slot_id": "lam",
+      "slot_label": "LAM",
+      "slot_position": "MID",
+      "status": "a",
+      "likelihood": 95,
+      "starts": 7
+    },
+    {
+      "id": 15,
+      "name": "Martin Ødegaard",
+      "web_name": "Ødegaard",
+      "position": "MID",
+      "sub_position": "CAM",
+      "slot_id": "cam",
+      "slot_label": "CAM",
+      "slot_position": "MID",
+      "status": "a",
+      "likelihood": 95,
+      "starts": 11
+    },
+    {
+      "id": 16,
+      "name": "Noni Madueke",
+      "web_name": "Madueke",
+      "position": "MID",
+      "sub_position": "RW",
+      "slot_id": "ram",
+      "slot_label": "RAM",
+      "slot_position": "MID",
+      "status": "a",
+      "likelihood": 95,
+      "starts": 5
+    },
+    {
+      "id": 26,
+      "name": "Kai Havertz",
+      "web_name": "Havertz",
+      "position": "FWD",
+      "sub_position": "ST",
+      "slot_id": "st",
+      "slot_label": "ST",
+      "slot_position": "FWD",
+      "status": "a",
+      "likelihood": 95,
+      "starts": 10
+    }
+  ],
+  "bench_count": 9,
+  "bench": [
+    {
+      "id": 2,
+      "name": "Kepa Arrizabalaga Revuelta",
+      "web_name": "Arrizabalaga",
+      "position": "GK",
+      "status": "a",
+      "likelihood": 95
+    },
+    {
+      "id": 14,
+      "name": "Eberechi Eze",
+      "web_name": "Eze",
+      "position": "MID",
+      "status": "a",
+      "likelihood": 95
+    },
+    {
+      "id": 10,
+      "name": "Benjamin White",
+      "web_name": "White",
+      "position": "DEF",
+      "status": "a",
+      "likelihood": 95
+    },
+    {
+      "id": 7,
+      "name": "Myles Lewis-Skelly",
+      "web_name": "Lewis-Skelly",
+      "position": "MID",
+      "status": "a",
+      "likelihood": 95
+    },
+    {
+      "id": 25,
+      "name": "Viktor Gyökeres",
+      "web_name": "Gyökeres",
+      "position": "FWD",
+      "status": "a",
+      "likelihood": 95
+    },
+    {
+      "id": 11,
+      "name": "Cristhian Mosquera",
+      "web_name": "Mosquera",
+      "position": "DEF",
+      "status": "a",
+      "likelihood": 95
+    },
+    {
+      "id": 9,
+      "name": "Piero Hincapié",
+      "web_name": "Hincapie",
+      "position": "DEF",
+      "status": "a",
+      "likelihood": 95
+    },
+    {
+      "id": 20,
+      "name": "Max Dowman",
+      "web_name": "Dowman",
+      "position": "MID",
+      "status": "a",
+      "likelihood": 95
+    },
+    {
+      "id": 6,
+      "name": "William Saliba",
+      "web_name": "Saliba",
+      "position": "DEF",
+      "status": "a",
+      "likelihood": 95
+    }
+  ],
+  "last_verified_iso": "2026-11-30 04:25:53 UTC"
+}

@@ -1,0 +1,14 @@
+MATCHIQ — DEMARRAGE WINDOWS
+
+1) Decompresse entierement le ZIP.
+2) Double-clique sur 1_INSTALLER_PYTHON.bat.
+   Si Python manque, le script essaie WinGet. Si WinGet manque, il ouvre la page officielle.
+   Pendant l'installation officielle, coche « Add python.exe to PATH ».
+3) Ferme la fenêtre puis rouvre-la si Python vient d'être installé.
+4) Double-clique sur 2_DEMARRER_MATCHIQ.bat et garde la fenêtre ouverte.
+5) API : http://127.0.0.1:8000/docs
+6) Frontend : frontend/index.html (ouvre localement, même sans backend).
+7) Tests : 3_TESTER_MATCHIQ.bat
+
+IMPORTANT : aucun fournisseur de données football n'est connecté dans cette version.
+Les matchs/cotes affichés sont des exemples de démonstration, pas des données réelles.

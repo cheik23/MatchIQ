@@ -1,0 +1,23 @@
+{
+  "home": "SV Dakota",
+  "away": "Bubali SC",
+  "home_logo": "https://img.thesports.com/football/team/f59c0f419d3806670e800ed3c52823d1.png",
+  "away_logo": "https://img.thesports.com/football/team/87fd46bde6b10f373b0fde7ae1cb3ba8.png",
+  "home_score": "2",
+  "away_score": "4",
+  "status": "finished",
+  "status_text": "Finished",
+  "coverage_mlive": true,
+  "live_minute": null,
+  "time": "2026-11-30T00:00:00+00:00",
+  "competition": "Aruba Division Di Honor",
+  "competition_logo": "https://img.thesports.com/football/competition/46bfc132eea46300f4539a01ec1361e6.png",
+  "url": "/football/match/sv-dakota-vs-bubali-sc/vjxm8ghk48gxr6o/",
+  "home_slug": "sv-dakota",
+  "away_slug": "bubali-sc",
+  "competition_slug": "aruba-division-di-honor",
+  "competition_popular": false,
+  "country": "Aruba",
+  "country_slug": "aruba",
+  "country_logo": "https://img.thesports.com/football/country/1287ea52c321dcbdd79f53433533e50c.png"
+}

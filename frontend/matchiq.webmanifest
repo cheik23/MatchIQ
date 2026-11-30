@@ -1,0 +1,27 @@
+{
+  "id": "./",
+  "name": "MatchIQ — Analyse football",
+  "short_name": "MatchIQ",
+  "description": "Analyse football, probabilités et comparaison des rencontres.",
+  "lang": "fr-FR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fffaf9",
+  "theme_color": "#703449",
+  "icons": [
+    {
+      "src": "./matchiq-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./matchiq-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

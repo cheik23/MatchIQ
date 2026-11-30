@@ -1,0 +1,33 @@
+{
+  "player_id": 1,
+  "name": "David Raya Martín",
+  "display_name": "David Raya",
+  "web_name": "Raya",
+  "team": "Arsenal",
+  "team_short": "ARS",
+  "team_id": 1,
+  "position": "GK",
+  "status": "doubtful",
+  "status_code": "d",
+  "category": "injury",
+  "chance_of_playing": 50,
+  "expected_return": null,
+  "starts": 11,
+  "minutes": 969,
+  "yellow_cards": 1,
+  "red_cards": 0,
+  "last5_start_share": 1.0,
+  "projected_deputy": null,
+  "news": "Shoulder injury - 50% chance of playing",
+  "gemini_vetted": true,
+  "gemini_intel": {
+    "diagnosis": "Unspecified fitness concern",
+    "status": "doubtful",
+    "likelihood": 50,
+    "expected_return": "Gameweek 12",
+    "manager_quote": null,
+    "tactical_summary": "Arsenal face potential instability in goal as concerns mount regarding David Raya's physical condition following a demanding high-intensity draw against Manchester City.",
+    "source": "Evening Standard",
+    "link": "https://www.standard.co.uk/sport/football/raya-injury-latest-arsenal-fc-wright-b1306936.html"
+  }
+}

@@ -1,0 +1,3 @@
+league,league_name,country,season,match_date,time,kickoff_utc,home_team,away_team,ht_result,ft_result,home_goals,away_goals,total_goals,result,first_goal_time,all_goal_times
+algir1,Ligue 1,Algeria,2023-2024,2023-09-15,15:00,2023-09-15T15:00:00Z,Khenchela,ES Setif,0:0,1:0,1,0,1,H,61,61
+algir1,Ligue 1,Algeria,2023-2024,2023-09-15,15:00,2023-09-15T15:00:00Z,El Bayadh,Constantine,1:0,1:0,1,0,1,H,41,41

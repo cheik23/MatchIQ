@@ -1,0 +1,90 @@
+/* MATCHIQ_BEST_CHOICES_V1 */
+#miqAnalysisGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, .85fr);
+  gap: 18px;
+  align-items: start;
+  width: 100%;
+  margin-top: 14px;
+}
+#miqReportColumn { min-width: 0; }
+#miqBestChoices {
+  min-width: 0;
+  position: relative;
+  color: #402832;
+  background: linear-gradient(155deg, #fffaf9 0%, #f7e9ed 100%);
+  border: 1px solid #e8cbd3;
+  border-radius: 20px;
+  padding: 19px;
+  box-shadow: 0 12px 30px rgba(83, 34, 51, .08);
+}
+#miqBestChoices * { box-sizing: border-box; }
+#miqBestChoices .miq-kicker {
+  font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
+  font-weight: 800; color: #956777;
+}
+#miqBestChoices .miq-title {
+  margin: 5px 0 5px; font-size: 22px; line-height: 1.2;
+  font-weight: 800; color: #552b3b;
+}
+#miqBestChoices .miq-subtitle {
+  font-size: 12px; line-height: 1.55; color: #80636d; margin-bottom: 15px;
+}
+#miqBestChoices .miq-status {
+  border: 1px solid #e6cbd2; background: rgba(255,255,255,.68);
+  padding: 10px 11px; border-radius: 12px; font-size: 12px;
+  line-height: 1.5; margin: 10px 0;
+}
+#miqBestChoices .miq-pick {
+  background: rgba(255,255,255,.86);
+  border: 1px solid #ead5db; border-radius: 14px;
+  padding: 13px; margin-top: 10px;
+}
+#miqBestChoices .miq-pick-head {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 10px; margin-bottom: 7px;
+}
+#miqBestChoices .miq-pick-name {
+  font-size: 13px; font-weight: 800; line-height: 1.35; color: #4e2a38;
+}
+#miqBestChoices .miq-rank {
+  font-size: 10px; font-weight: 800; color: #956777;
+  white-space: nowrap;
+}
+#miqBestChoices .miq-prob {
+  font-size: 23px; line-height: 1.2; font-weight: 850; color: #8d405b;
+  font-variant-numeric: tabular-nums;
+}
+#miqBestChoices .miq-track {
+  height: 6px; border-radius: 99px; background: #f0e1e5;
+  overflow: hidden; margin: 8px 0;
+}
+#miqBestChoices .miq-track > span {
+  display: block; height: 100%; border-radius: inherit;
+  background: linear-gradient(90deg, #b86d85, #703449);
+}
+#miqBestChoices .miq-detail {
+  font-size: 11px; line-height: 1.5; color: #866b75;
+}
+#miqBestChoices .miq-section {
+  font-size: 11px; font-weight: 850; text-transform: uppercase;
+  letter-spacing: .1em; margin-top: 19px; color: #704252;
+}
+#miqBestChoices .miq-chip {
+  display: inline-block; border: 1px solid #e5cbd3; border-radius: 999px;
+  padding: 5px 8px; margin: 5px 4px 0 0; font-size: 10px;
+  background: #fff; color: #6d3a4c;
+}
+#miqBestChoices .miq-fineprint {
+  border-top: 1px solid #e7ccd4; margin-top: 15px; padding-top: 12px;
+  color: #8b717a; font-size: 10px; line-height: 1.55;
+}
+#miqBestChoices .miq-refresh {
+  appearance: none; border: 1px solid #d8b5c1; background: white;
+  color: #71374d; border-radius: 9px; padding: 7px 10px;
+  font: inherit; font-size: 11px; font-weight: 750; cursor: pointer;
+}
+#miqBestChoices .miq-refresh:hover { background: #f6e8ed; }
+@media (max-width: 900px) {
+  #miqAnalysisGrid { grid-template-columns: minmax(0, 1fr); }
+}

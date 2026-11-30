@@ -1,0 +1,8 @@
+SHELL=/bin/bash
+PATH=/home/leanc/MatchIQ/.venv/bin:/usr/local/bin:/usr/bin:/bin
+30 5 * * * cd /home/leanc/MatchIQ && PYTHONPATH=. .venv/bin/python -m scripts.matchiq_v3_automation --task fixtures --apply >> /home/leanc/MatchIQ/reports/matchiq_v3_recovery/cron.log 2>&1
+0 6 * * * cd /home/leanc/MatchIQ && PYTHONPATH=. .venv/bin/python -m scripts.matchiq_v3_automation --task results --apply >> /home/leanc/MatchIQ/reports/matchiq_v3_recovery/cron.log 2>&1
+0 7 * * * cd /home/leanc/MatchIQ && PYTHONPATH=. .venv/bin/python -m scripts.matchiq_v3_automation --task standings --apply >> /home/leanc/MatchIQ/reports/matchiq_v3_recovery/cron.log 2>&1
+15 */6 * * * cd /home/leanc/MatchIQ && PYTHONPATH=. .venv/bin/python -m scripts.matchiq_v3_automation --task odds --apply >> /home/leanc/MatchIQ/reports/matchiq_v3_recovery/cron.log 2>&1
+45 */3 * * * cd /home/leanc/MatchIQ && PYTHONPATH=. .venv/bin/python -m scripts.matchiq_v3_automation --task availability --apply >> /home/leanc/MatchIQ/reports/matchiq_v3_recovery/cron.log 2>&1
+30 4 * * 1 cd /home/leanc/MatchIQ && PYTHONPATH=. .venv/bin/python -m scripts.matchiq_v3_automation --task links >> /home/leanc/MatchIQ/reports/matchiq_v3_recovery/cron.log 2>&1

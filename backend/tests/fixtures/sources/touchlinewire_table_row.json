@@ -1,0 +1,38 @@
+{
+  "rank": 1,
+  "team_id": 1,
+  "name": "Arsenal",
+  "short_name": "ARS",
+  "played": 12,
+  "won": 9,
+  "drawn": 2,
+  "lost": 1,
+  "goals_for": 19,
+  "goals_against": 9,
+  "goal_difference": 10,
+  "points": 29,
+  "form": "WWWDD",
+  "zone": "Champions League",
+  "home": {
+    "played": 6,
+    "win": 5,
+    "draw": 1,
+    "lose": 0,
+    "goalsFor": 12,
+    "goalsAgainst": 4,
+    "points": 16
+  },
+  "away": {
+    "played": 6,
+    "win": 4,
+    "draw": 1,
+    "lose": 1,
+    "goalsFor": 7,
+    "goalsAgainst": 5,
+    "points": 13
+  },
+  "btts_count": 4,
+  "over25_count": 6,
+  "clean_sheets": 7,
+  "competition": "epl"
+}

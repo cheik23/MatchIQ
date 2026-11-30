@@ -1,0 +1,38 @@
+/* Betting Intelligence — MatchIQ 3.2 */
+.bi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.bi-card{padding:16px;border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,rgba(16,24,33,.98),rgba(11,18,26,.98));box-shadow:var(--shadow);min-width:0}
+.bi-card[data-verdict="value_candidate"]{border-color:rgba(69,214,161,.42)}
+.bi-card[data-verdict="watch"]{border-color:rgba(241,189,99,.35)}
+.bi-card[data-verdict="avoid"],.bi-card[data-verdict="no_bet"]{border-color:rgba(255,125,134,.28)}
+.bi-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:12px}
+.bi-match{font-size:15px;font-weight:900;letter-spacing:-.02em;line-height:1.25}
+.bi-meta{color:var(--muted);font-size:9px;margin-top:5px;line-height:1.5}
+.bi-badges{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0 12px}
+.bi-badge{display:inline-flex;border:1px solid var(--line2);border-radius:99px;padding:4px 7px;font-size:8px;font-weight:900;letter-spacing:.06em;color:var(--muted)}
+.bi-badge.value{color:#05251a;background:var(--green);border-color:var(--green)}
+.bi-badge.watch{color:var(--amber);border-color:rgba(241,189,99,.35);background:rgba(241,189,99,.08)}
+.bi-badge.avoid{color:var(--red);border-color:rgba(255,125,134,.3);background:rgba(255,125,134,.07)}
+.bi-badge.stale{color:var(--amber);border-color:rgba(241,189,99,.35)}
+.bi-badge.ok{color:var(--green);border-color:rgba(69,214,161,.28)}
+.bi-table{width:100%;min-width:0;border-collapse:collapse;font-size:9px}
+.bi-table th,.bi-table td{padding:7px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.bi-table th{background:transparent;font-size:8px}
+.bi-table td.num{text-align:right;font-family:ui-monospace,monospace}
+.bi-table tr:last-child td{border-bottom:0}
+.bi-decision{font-weight:900;font-size:8px;letter-spacing:.04em}
+.bi-decision.value{color:var(--green)}
+.bi-decision.watch{color:var(--amber)}
+.bi-decision.no{color:var(--muted)}
+.bi-decision.avoid{color:var(--red)}
+.bi-reasons{margin-top:11px;display:flex;flex-wrap:wrap;gap:5px}
+.bi-reason{border:1px solid var(--line);border-radius:7px;padding:5px 7px;color:var(--muted);font-size:8px;line-height:1.35}
+.bi-foot{margin-top:10px;color:var(--muted2);font-size:8px;line-height:1.6}
+.bi-formula{margin-top:10px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#091119;color:var(--muted2);font-size:8px;line-height:1.65;font-family:ui-monospace,monospace}
+.bi-availability{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:8px;color:var(--muted);font-size:9px}
+.bi-availability summary{cursor:pointer;font-weight:800;color:var(--ink)}
+.bi-availability-row{display:grid;grid-template-columns:minmax(100px,1fr) auto;gap:3px 8px;padding:5px 0;border-top:1px solid var(--line);font-size:8px}
+.bi-availability-row .muted{grid-column:1/-1}
+.bi-avoid-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px;border:1px solid var(--line);border-radius:10px;background:#0b131b;font-size:10px}
+.bi-avoid-row strong{display:block;font-size:11px;margin-bottom:3px}
+@media(max-width:900px){.bi-grid{grid-template-columns:1fr}}
+@media(max-width:650px){.bi-table{font-size:8px}.bi-table th,.bi-table td{padding:6px 4px}.bi-head{display:block}.bi-avoid-row{grid-template-columns:1fr}}
