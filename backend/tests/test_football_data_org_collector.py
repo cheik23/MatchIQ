@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 
@@ -103,7 +105,7 @@ def test_collect_current_matches_and_standings_into_isolated_staging(tmp_path):
     assert rows[0]["license_id"] == LICENSE_ID
     assert rows[0]["attribution"] == ATTRIBUTION
     assert run["status"] == "completed"
-    assert '"scores":"delayed_on_free_tier"' in run["metadata_json"]
+    assert json.loads(run["metadata_json"])["scores"] == "delayed_on_free_tier"
 
 
 def test_repeated_unchanged_collection_is_idempotent(tmp_path):
